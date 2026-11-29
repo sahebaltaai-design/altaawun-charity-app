@@ -500,7 +500,10 @@ class _CheckoutContentState extends State<_CheckoutContent> {
   function parse(doc){
     var fields = Array.from(doc.querySelectorAll(
       '.woocommerce-cart-form input.qty, .wc-block-cart-items input.wc-block-components-quantity-selector__input, .wc-block-cart-items input[type="number"]'));
-    if(fields.length) return fields.reduce(function(sum,el){return sum+(parseInt(el.value,10)||0);},0);
+    // Quantity represents the sponsorship amount multiplier, not orphan count.
+    var itemRows = doc.querySelectorAll('.woocommerce-cart-form .cart_item, .wc-block-cart-items__row');
+    if(itemRows.length) return itemRows.length;
+    if(fields.length) return new Set(fields.map(function(el){return el.closest('.cart_item, .wc-block-cart-items__row, tr') || el;})).size;
     var empty = doc.querySelector('.cart-empty, .wc-block-cart__empty-cart__title, .wc-block-cart__empty-cart');
     if(empty) return 0;
     var rows = doc.querySelectorAll('.woocommerce-cart-form .cart_item, .wc-block-cart-items__row');
