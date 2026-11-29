@@ -2591,7 +2591,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
     if (id.isEmpty) return;
     _previewSponsors[id] = product;
     _previewMonths.putIfAbsent(id, () => 1);
-    String provider = 'ZainCash';
+    String provider = 'Visa / Mastercard';
     showDialog<void>(context: context, builder: (dialogContext) =>
       StatefulBuilder(builder: (context, refresh) => AlertDialog(
         title: const Text('مراجعة الكفالات'),
@@ -2616,11 +2616,11 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
               ]),
             ],
             const Text('يُعتمد الإجمالي والعملة من الموقع بعد تجهيز الربط. هذه معاينة فقط.'),
-            DropdownButton<String>(value: provider, isExpanded: true,
-              items: const [
-                DropdownMenuItem(value: 'ZainCash', child: Text('زين كاش')),
-                DropdownMenuItem(value: 'QiCard', child: Text('كي كارد')),
-              ], onChanged: (v) { if (v != null) refresh(() => provider = v); }),
+            const Text('اختر وسيلة الدفع — معاينة فقط'),
+            for (final method in ['Visa / Mastercard', 'QiCard', 'ZainCash', 'PayPal', if (defaultTargetPlatform == TargetPlatform.android) 'Google Pay', if (defaultTargetPlatform == TargetPlatform.iOS) 'Apple Pay'])
+              RadioListTile<String>(value: method, groupValue: provider,
+                title: Text(method), subtitle: const Text('الدفع غير مفعل'),
+                onChanged: (v) { if (v != null) refresh(() => provider = v); }),
           ],
         )),
         actions: [
@@ -2630,7 +2630,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
             Navigator.of(dialogContext).pop();
             ScaffoldMessenger.of(this.context).showSnackBar(const SnackBar(
               content: Text('خدمة الدفع الإلكتروني قيد التفعيل. لم يتم خصم أي مبلغ.')));
-          }, child: const Text('ادفع الآن')),
+          }, child: const Text('معاينة الدفع')),
         ],
       )));
   }
