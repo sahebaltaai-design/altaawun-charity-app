@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -22,6 +23,8 @@ class _AltaawunQuickDonationState extends State<AltaawunQuickDonation> {
   final TextEditingController _amount = TextEditingController();
   final TextEditingController _notes = TextEditingController();
 
+  Timer? _categoryTimer;
+  bool _refreshing = false;
   bool _loading = true;
   bool _sending = false;
   bool _enabled = false;
@@ -59,10 +62,12 @@ class _AltaawunQuickDonationState extends State<AltaawunQuickDonation> {
   void initState() {
     super.initState();
     _refresh();
+    _categoryTimer = Timer.periodic(const Duration(seconds: 60), (_) => _refresh(background: true));
   }
 
   @override
   void dispose() {
+    _categoryTimer?.cancel();
     _amount.dispose();
     _notes.dispose();
     super.dispose();
@@ -71,8 +76,10 @@ class _AltaawunQuickDonationState extends State<AltaawunQuickDonation> {
   int _int(dynamic value, [int fallback = 0]) =>
       value is num ? value.toInt() : int.tryParse('$value') ?? fallback;
 
-  Future<void> _refresh() async {
-    if (mounted) setState(() { _loading = true; _error = null; });
+  Future<void> _refresh({bool background = false}) async {
+    if (_refreshing || !mounted) return;
+    _refreshing = true;
+    if (!background && mounted) setState(() { _loading = true; _error = null; });
     try {
       final response = await http.get(_endpoint,
         headers: {'Accept': 'application/json'})
@@ -87,10 +94,7 @@ class _AltaawunQuickDonationState extends State<AltaawunQuickDonation> {
         if (item is Map) {
           final id = (item['id'] ?? '').toString();
           final name = (item['name'] ?? '').toString();
-          if (id.isNotEmpty && name.isNotEmpty) categories[id] = RegExp(r'^كفالة\s+[اأإ]ل?[اأإ]?يتام
-        }
-      }
-      final methods = <String, String>{};
+          if (id.isNotEmpty && name.isNotEmpty) categories[id] = name;
       for (final item in (raw['payment_methods'] as List? ?? const [])) {
         if (item is Map) {
           final id = (item['id'] ?? '').toString();
@@ -128,14 +132,17 @@ class _AltaawunQuickDonationState extends State<AltaawunQuickDonation> {
         if (!usdAvailable && _currency == 'USD') _currency = 'IQD';
         if (iqd.isNotEmpty) _iqdAmounts = iqd;
         if (usd.isNotEmpty) _usdAmounts = usd;
-        _amount.text = (_currency == 'IQD' ? _iqdAmounts : _usdAmounts).first.toString();
+        if (!background || _amount.text.isEmpty) _amount.text = (_currency == 'IQD' ? _iqdAmounts : _usdAmounts).first.toString();
         _loading = false;
       });
     } catch (e) {
       if (mounted) setState(() {
         _loading = false;
         _error = e.toString().replaceFirst('Exception: ', '');
+        _enabled = false;
       });
+    } finally {
+      _refreshing = false;
     }
   }
 
