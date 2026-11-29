@@ -2588,12 +2588,14 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
 
   final Map<String, Map<String, dynamic>> _previewSponsors = {};
   final Map<String, int> _previewMonths = {};
+  final Map<String, int> _previewAmountUnits = {};
 
   void _openSponsorPreview(Map<String, dynamic> product) {
     final id = (product['id'] ?? '').toString();
     if (id.isEmpty) return;
     _previewSponsors[id] = product;
     _previewMonths.putIfAbsent(id, () => 1);
+    _previewAmountUnits.putIfAbsent(id, () => 1);
     String provider = 'Visa / Mastercard';
     showDialog<void>(context: context, builder: (dialogContext) =>
       StatefulBuilder(builder: (context, refresh) => AlertDialog(
@@ -2605,6 +2607,13 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
             for (final key in _previewSponsors.keys.toList()) ...[
               Text((_previewSponsors[key]!['name'] ?? '').toString()),
               Text('السعر المنشور: ${_plainText((_previewSponsors[key]!['price'] ?? '').toString())}'),
+              const Text('مبلغ الكفالة الشهرية — مضاعفات السعر الأساسي'),
+              Row(children: [
+                IconButton(onPressed: _previewAmountUnits[key]! > 1 ? () => refresh(() => _previewAmountUnits[key] = _previewAmountUnits[key]! - 1) : null, icon: const Icon(Icons.remove)),
+                Expanded(child: Text('${_previewAmountUnits[key]} × السعر الأساسي', textAlign: TextAlign.center)),
+                IconButton(onPressed: _previewAmountUnits[key]! < 100 ? () => refresh(() => _previewAmountUnits[key] = _previewAmountUnits[key]! + 1) : null, icon: const Icon(Icons.add)),
+              ]),
+              const Text('مدة الكفالة'),
               Row(children: [
                 IconButton(onPressed: _previewMonths[key]! > 1
                   ? () => refresh(() => _previewMonths[key] = _previewMonths[key]! - 1) : null,
@@ -2614,7 +2623,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
                   ? () => refresh(() => _previewMonths[key] = _previewMonths[key]! + 1) : null,
                   icon: const Icon(Icons.add)),
                 IconButton(onPressed: () => refresh(() {
-                  _previewSponsors.remove(key); _previewMonths.remove(key);
+                  _previewSponsors.remove(key); _previewMonths.remove(key); _previewAmountUnits.remove(key);
                 }), icon: const Icon(Icons.delete_outline)),
               ]),
             ],
@@ -2635,7 +2644,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
               content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Text('عدد الأيتام: ${_previewSponsors.length}'),
                 for (final key in _previewSponsors.keys)
-                  Text('${_previewSponsors[key]!['name']} — ${_previewMonths[key]} شهر'),
+                  Text('${_previewSponsors[key]!['name']} — ${_previewMonths[key]} شهر — ${_previewAmountUnits[key]} × السعر الأساسي'),
                 const Divider(),
                 Text('وسيلة الدفع: $provider'),
                 const Text('الإجمالي والرسوم: بانتظار احتساب الموقع'),
@@ -2656,7 +2665,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
                 children: [
                   const Text('معاينة فقط — لا تدخل معلومات مالية حقيقية'),
                   for (final key in _previewSponsors.keys)
-                    Text('${_previewSponsors[key]!['name']} — ${_previewMonths[key]} شهر'),
+                    Text('${_previewSponsors[key]!['name']} — ${_previewMonths[key]} شهر — ${_previewAmountUnits[key]} × السعر الأساسي'),
                   const SizedBox(height: 12),
                   if (provider == 'Visa / Mastercard' || provider == 'QiCard') ...[
                     const Icon(Icons.credit_card, size: 48),
