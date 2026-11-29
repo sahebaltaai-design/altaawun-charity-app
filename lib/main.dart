@@ -2629,7 +2629,24 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
         actions: [
           TextButton(onPressed: () => Navigator.of(dialogContext).pop(),
             child: const Text('إضافة يتيم آخر / العودة')),
-          FilledButton(onPressed: _previewSponsors.isEmpty ? null : () {
+          FilledButton(onPressed: _previewSponsors.isEmpty ? null : () async {
+            final approved = await showDialog<bool>(context: dialogContext, builder: (review) => AlertDialog(
+              title: const Text('مراجعة الكفالة'),
+              content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text('عدد الأيتام: ${_previewSponsors.length}'),
+                for (final key in _previewSponsors.keys)
+                  Text('${_previewSponsors[key]!['name']} — ${_previewMonths[key]} شهر'),
+                const Divider(),
+                Text('وسيلة الدفع: $provider'),
+                const Text('الإجمالي والرسوم: بانتظار احتساب الموقع'),
+                const Text('معاينة فقط — لا خصم مالي'),
+              ])),
+              actions: [
+                TextButton(onPressed: () => Navigator.of(review).pop(false), child: const Text('تعديل الطلب')),
+                FilledButton(onPressed: () => Navigator.of(review).pop(true), child: const Text('تأكيد ومتابعة الدفع')),
+              ],
+            ));
+            if (approved != true || !dialogContext.mounted || !mounted) return;
             Navigator.of(dialogContext).pop();
             showDialog<void>(context: this.context, builder: (ctx) => AlertDialog(
               title: Text(provider),
@@ -2668,7 +2685,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
                     FilledButton(onPressed: () => showDialog<void>(
                       context: ctx,
                       builder: (testContext) => AlertDialog(
-                        title: const Text('محاكاة الدفع'),
+                        title: const Text('نتيجة الدفع التجريبي'),
                         content: const Text('هذه محاكاة فقط. لم يتم إرسال بيانات أو خصم مبلغ أو تسجيل كفالة مدفوعة.'),
                         actions: [TextButton(onPressed: () => Navigator.of(testContext).pop(), child: const Text('حسناً'))],
                       ),
@@ -2676,15 +2693,15 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
                   ] else if (provider == 'ZainCash') ...[
                     const Text('رقم المحفظة: +964 7XX XXX XXXX'),
                     const Text('التأكيد عبر بوابة زين كاش الرسمية'),
-                  FilledButton(style: FilledButton.styleFrom(backgroundColor: const Color(0xFF075C39), foregroundColor: const Color(0xFFFFFFFF)), onPressed: () => showDialog<void>(context: ctx, builder: (d) => AlertDialog(title: const Text('معاينة الدفع'), content: const Text('بوابة الدفع غير مرتبطة بهذه الواجهة بعد. لم يتم خصم أي مبلغ.'), actions: [TextButton(onPressed: () => Navigator.of(d).pop(), child: const Text('إغلاق'))])), child: Text('المتابعة إلى ZainCash')),
+                  FilledButton(style: FilledButton.styleFrom(backgroundColor: const Color(0xFF075C39), foregroundColor: const Color(0xFFFFFFFF)), onPressed: () => showDialog<void>(context: ctx, builder: (d) => AlertDialog(title: const Text('نتيجة الدفع التجريبي'), content: const Text('اكتملت المعاينة فقط. لم يتم خصم مبلغ أو إصدار إيصال أو تسجيل طلب مدفوع.'), actions: [TextButton(onPressed: () => Navigator.of(d).pop(), child: const Text('إغلاق'))])), child: Text('المتابعة إلى ZainCash')),
                   ] else if (provider == 'PayPal') ...[
                     const Text('تسجيل الدخول وتأكيد الدفع عبر PayPal'),
-                  FilledButton(style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFFC439), foregroundColor: const Color(0xFF003087)), onPressed: () => showDialog<void>(context: ctx, builder: (d) => AlertDialog(title: const Text('معاينة الدفع'), content: const Text('بوابة الدفع غير مرتبطة بهذه الواجهة بعد. لم يتم خصم أي مبلغ.'), actions: [TextButton(onPressed: () => Navigator.of(d).pop(), child: const Text('إغلاق'))])), child: Text('Pay with PayPal')),
+                  FilledButton(style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFFC439), foregroundColor: const Color(0xFF003087)), onPressed: () => showDialog<void>(context: ctx, builder: (d) => AlertDialog(title: const Text('نتيجة الدفع التجريبي'), content: const Text('اكتملت المعاينة فقط. لم يتم خصم مبلغ أو إصدار إيصال أو تسجيل طلب مدفوع.'), actions: [TextButton(onPressed: () => Navigator.of(d).pop(), child: const Text('إغلاق'))])), child: Text('Pay with PayPal')),
                   ] else ...[
                     const Icon(Icons.account_balance_wallet_outlined, size: 48),
                     const Text('البطاقة المحفوظة: •••• 4242'),
                     const Text('تأكيد الدفع عبر الجهاز'),
-                  FilledButton(style: FilledButton.styleFrom(backgroundColor: const Color(0xFF111111), foregroundColor: const Color(0xFFFFFFFF)), onPressed: () => showDialog<void>(context: ctx, builder: (d) => AlertDialog(title: const Text('معاينة الدفع'), content: const Text('بوابة الدفع غير مرتبطة بهذه الواجهة بعد. لم يتم خصم أي مبلغ.'), actions: [TextButton(onPressed: () => Navigator.of(d).pop(), child: const Text('إغلاق'))])), child: Text(provider == 'Apple Pay' ? 'Pay with Apple Pay' : 'Pay with G Pay')),
+                  FilledButton(style: FilledButton.styleFrom(backgroundColor: const Color(0xFF111111), foregroundColor: const Color(0xFFFFFFFF)), onPressed: () => showDialog<void>(context: ctx, builder: (d) => AlertDialog(title: const Text('نتيجة الدفع التجريبي'), content: const Text('اكتملت المعاينة فقط. لم يتم خصم مبلغ أو إصدار إيصال أو تسجيل طلب مدفوع.'), actions: [TextButton(onPressed: () => Navigator.of(d).pop(), child: const Text('إغلاق'))])), child: Text(provider == 'Apple Pay' ? 'Pay with Apple Pay' : 'Pay with G Pay')),
                   ],
                   const Text('الدفع غير مفعل. لم يتم خصم أي مبلغ.'),
                 ],
