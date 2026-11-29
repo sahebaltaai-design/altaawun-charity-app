@@ -2643,9 +2643,36 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
                   const SizedBox(height: 12),
                   if (provider == 'Visa / Mastercard' || provider == 'QiCard') ...[
                     const Icon(Icons.credit_card, size: 48),
-                    const ListTile(title: Text('اسم صاحب البطاقة'), subtitle: Text('TEST CARD HOLDER')),
-                    const ListTile(title: Text('رقم البطاقة'), subtitle: Text('4242 4242 4242 4242')),
-                    const ListTile(title: Text('تاريخ الانتهاء / CVV'), subtitle: Text('12/29 / •••')),
+                    const Text('اختر بيانات الاختبار فقط؛ لا يمكن إدخال بطاقة حقيقية.'),
+                    DropdownButtonFormField<String>(
+                      decoration: const InputDecoration(labelText: 'اسم صاحب البطاقة التجريبية'),
+                      items: const [DropdownMenuItem(value: 'TEST CARD HOLDER', child: Text('TEST CARD HOLDER'))],
+                      onChanged: (_) {},
+                    ),
+                    DropdownButtonFormField<String>(
+                      decoration: const InputDecoration(labelText: 'رقم بطاقة الاختبار'),
+                      items: const [DropdownMenuItem(value: '4242', child: Text('4242 4242 4242 4242'))],
+                      onChanged: (_) {},
+                    ),
+                    DropdownButtonFormField<String>(
+                      decoration: const InputDecoration(labelText: 'تاريخ الانتهاء التجريبي'),
+                      items: const [DropdownMenuItem(value: '12/29', child: Text('12/29'))],
+                      onChanged: (_) {},
+                    ),
+                    DropdownButtonFormField<String>(
+                      decoration: const InputDecoration(labelText: 'رمز الأمان التجريبي'),
+                      items: const [DropdownMenuItem(value: '123', child: Text('123'))],
+                      onChanged: (_) {},
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton(onPressed: () => showDialog<void>(
+                      context: ctx,
+                      builder: (testContext) => AlertDialog(
+                        title: const Text('محاكاة الدفع'),
+                        content: const Text('هذه محاكاة فقط. لم يتم إرسال بيانات أو خصم مبلغ أو تسجيل كفالة مدفوعة.'),
+                        actions: [TextButton(onPressed: () => Navigator.of(testContext).pop(), child: const Text('حسناً'))],
+                      ),
+                    ), child: const Text('محاكاة تأكيد الدفع')),
                   ] else if (provider == 'ZainCash') ...[
                     const Text('رقم المحفظة: +964 7XX XXX XXXX'),
                     const Text('التأكيد عبر بوابة زين كاش الرسمية'),
