@@ -98,6 +98,8 @@ class _AltaawunQuickDonationState extends State<AltaawunQuickDonation> {
           if (id.isNotEmpty && name.isNotEmpty) methods[id] = name;
         }
       }
+      methods.putIfAbsent('preview_zaincash', () => 'ZainCash — زين كاش');
+      methods.putIfAbsent('preview_qicard', () => 'QiCard — كي كارد');
       final usdRate = raw['usd_to_iqd_rate'] is num
           ? (raw['usd_to_iqd_rate'] as num).toDouble() : 0.0;
       final usdAvailable = raw['usd_available'] == true && usdRate > 0;
@@ -147,7 +149,7 @@ class _AltaawunQuickDonationState extends State<AltaawunQuickDonation> {
   }
 
   Future<void> _prepare() async {
-    if (_sending || !_checkoutReady || !_enabled) return;
+    if (_sending || !_enabled) return;
     final amount = int.tryParse(_amount.text.trim());
     if (amount == null || amount <= 0 || _category == null || _payment == null) {
       setState(() => _error = 'اختر التصنيف وطريقة الدفع وأدخل مبلغًا صحيحًا.');
@@ -160,41 +162,21 @@ class _AltaawunQuickDonationState extends State<AltaawunQuickDonation> {
       return;
     }
 
-    setState(() { _sending = true; _error = null; });
-    try {
-      final payload = <String, dynamic>{
-        'category': _category,
-        'amount': amount.toString(),
-        'currency': _currency,
-        'payment_method': _payment,
-        'notes': _notes.text.trim(),
-        if (_currency == 'USD') 'expected_amount_iqd': expectedIqd.toString(),
-      };
-      final response = await http.post(
-        _endpoint.replace(path: '${_endpoint.path}/prepare'),
-        headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
-        body: jsonEncode(payload),
-      ).timeout(const Duration(seconds: 20));
-      final data = jsonDecode(utf8.decode(response.bodyBytes));
-      if (response.statusCode != 200 || data is! Map) {
-        final serverMessage = data is Map ? (data['message'] ?? '').toString() : '';
-        throw Exception(serverMessage.isNotEmpty ? serverMessage :
-          'تعذر تجهيز التبرع. راجع طريقة الدفع وسعر الصرف.');
-      }
-      final url = Uri.tryParse((data['checkout_url'] ?? '').toString());
-      if (url == null || url.scheme != 'https' ||
-          (url.host != 'aytamaliraq.com' && url.host != 'www.aytamaliraq.com') ||
-          !url.queryParameters.containsKey('altaawun_qd') ||
-          !url.queryParameters.containsKey('qd_sig')) {
-        throw Exception('لم يرسل الموقع رابط دفع موثوقًا.');
-      }
-      if (mounted) widget.onCheckoutUrl(url.toString());
-    } catch (e) {
-      if (mounted) setState(() =>
-        _error = e.toString().replaceFirst('Exception: ', ''));
-    } finally {
-      if (mounted) setState(() => _sending = false);
-    }
+    setState(() => _error = null);
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('مراجعة التبرع'),
+        content: Text('وجهة التبرع: ${_categories[_category]}\n'
+            'المبلغ: $amount $_currency\n'
+            'طريقة الدفع: ${_methods[_payment]}\n\n'
+            'خدمة الدفع الإلكتروني قيد التفعيل. لم يتم خصم أي مبلغ أو إنشاء طلب.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(),
+            child: const Text('حسنًا')),
+        ],
+      ),
+    );
   }
 
   @override
@@ -313,23 +295,23 @@ class _AltaawunQuickDonationState extends State<AltaawunQuickDonation> {
             TextField(controller: _notes, maxLines: 2, maxLength: 500,
               decoration: const InputDecoration(labelText: 'ملاحظات (اختياري)',
                 border: OutlineInputBorder())),
-            if (!_checkoutReady) const Padding(
+            const Padding(
               padding: EdgeInsets.only(bottom: 12),
               child: Text('يمكن معاينة خيارات التبرع. إتمام الدفع غير مفعل حتى تربط الجمعية بوابة دفع حقيقية ويكون متجر WooCommerce بالدينار العراقي.',
                 style: TextStyle(color: Colors.brown))),
             FilledButton.icon(
               style: FilledButton.styleFrom(backgroundColor: _green,
                 minimumSize: const Size.fromHeight(48)),
-              onPressed: _checkoutReady && _category != null &&
+              onPressed: _category != null &&
                 _payment != null && !_sending ? _prepare : null,
               icon: _sending
                 ? const SizedBox(width: 17, height: 17,
                     child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(Icons.volunteer_activism_outlined),
-              label: Text(_sending ? 'جارٍ تجهيز التبرع...' : 'متابعة التبرع بأمان'),
+              label: Text(_sending ? 'جارٍ تجهيز التبرع...' : 'ادفع الآن'),
             ),
             const SizedBox(height: 8),
-            const Text('تتم معالجة الدفع لدى بوابة WooCommerce المفعلة لدى الجمعية.',
+            const Text('هذه معاينة للتبرع فقط؛ الدفع الحقيقي غير متاح حاليًا.',
               textAlign: TextAlign.center,
               style: TextStyle(color: Colors.black54, fontSize: 12)),
           ],
