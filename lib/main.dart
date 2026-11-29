@@ -2672,16 +2672,19 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
                         content: const Text('هذه محاكاة فقط. لم يتم إرسال بيانات أو خصم مبلغ أو تسجيل كفالة مدفوعة.'),
                         actions: [TextButton(onPressed: () => Navigator.of(testContext).pop(), child: const Text('حسناً'))],
                       ),
-                    ), child: const Text('محاكاة تأكيد الدفع')),
+                    ), style: FilledButton.styleFrom(backgroundColor: const Color(0xFF075C39), foregroundColor: Colors.white), child: const Text('محاكاة تأكيد الدفع')),
                   ] else if (provider == 'ZainCash') ...[
                     const Text('رقم المحفظة: +964 7XX XXX XXXX'),
                     const Text('التأكيد عبر بوابة زين كاش الرسمية'),
+                  FilledButton(style: FilledButton.styleFrom(backgroundColor: const Color(0xFF075C39), foregroundColor: const Color(0xFFFFFFFF)), onPressed: () => showDialog<void>(context: ctx, builder: (d) => AlertDialog(title: const Text('معاينة الدفع'), content: const Text('بوابة الدفع غير مرتبطة بهذه الواجهة بعد. لم يتم خصم أي مبلغ.'), actions: [TextButton(onPressed: () => Navigator.of(d).pop(), child: const Text('إغلاق'))])), child: Text('المتابعة إلى ZainCash')),
                   ] else if (provider == 'PayPal') ...[
                     const Text('تسجيل الدخول وتأكيد الدفع عبر PayPal'),
+                  FilledButton(style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFFC439), foregroundColor: const Color(0xFF003087)), onPressed: () => showDialog<void>(context: ctx, builder: (d) => AlertDialog(title: const Text('معاينة الدفع'), content: const Text('بوابة الدفع غير مرتبطة بهذه الواجهة بعد. لم يتم خصم أي مبلغ.'), actions: [TextButton(onPressed: () => Navigator.of(d).pop(), child: const Text('إغلاق'))])), child: Text('Pay with PayPal')),
                   ] else ...[
                     const Icon(Icons.account_balance_wallet_outlined, size: 48),
                     const Text('البطاقة المحفوظة: •••• 4242'),
                     const Text('تأكيد الدفع عبر الجهاز'),
+                  FilledButton(style: FilledButton.styleFrom(backgroundColor: const Color(0xFF111111), foregroundColor: const Color(0xFFFFFFFF)), onPressed: () => showDialog<void>(context: ctx, builder: (d) => AlertDialog(title: const Text('معاينة الدفع'), content: const Text('بوابة الدفع غير مرتبطة بهذه الواجهة بعد. لم يتم خصم أي مبلغ.'), actions: [TextButton(onPressed: () => Navigator.of(d).pop(), child: const Text('إغلاق'))])), child: Text(provider == 'Apple Pay' ? 'Pay with Apple Pay' : 'Pay with G Pay')),
                   ],
                   const Text('الدفع غير مفعل. لم يتم خصم أي مبلغ.'),
                 ],
