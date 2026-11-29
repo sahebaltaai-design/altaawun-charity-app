@@ -187,10 +187,50 @@ class _AltaawunQuickDonationState extends State<AltaawunQuickDonation> {
             'خدمة الدفع الإلكتروني قيد التفعيل. لم يتم خصم أي مبلغ أو إنشاء طلب.'),
         actions: [
           TextButton(onPressed: () => Navigator.of(context).pop(),
-            child: const Text('حسنًا')),
+            child: const Text('إغلاق')),
+          TextButton(onPressed: () { Navigator.of(context).pop(); _showPaymentPreview(); }, child: const Text('متابعة إلى معاينة الدفع')),
         ],
       ),
     );
+  }
+
+  void _showPaymentPreview() {
+    if (!mounted) return;
+    final name = _methods[_payment] ?? '';
+    final lower = name.toLowerCase();
+    final wallet = lower.contains('apple') || lower.contains('google');
+    final zain = lower.contains('zain');
+    final paypal = lower.contains('paypal');
+    showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+      title: Text(name),
+      content: SingleChildScrollView(child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text('معاينة فقط — لا تدخل معلومات مالية حقيقية'),
+          const SizedBox(height: 12),
+          Text('المبلغ: ${_amount.text} $_currency'),
+          const SizedBox(height: 12),
+          if (wallet) ...[
+            const Icon(Icons.account_balance_wallet_outlined, size: 48),
+            const Text('البطاقة المحفوظة: •••• 4242'),
+            const Text('تأكيد الدفع عبر الجهاز عند تفعيل البوابة'),
+          ] else if (zain) ...[
+            const Text('رقم المحفظة: +964 7XX XXX XXXX'),
+            const Text('التأكيد عبر بوابة زين كاش الرسمية'),
+          ] else if (paypal) ...[
+            const Text('تسجيل الدخول وتأكيد الدفع عبر PayPal'),
+          ] else ...[
+            const Icon(Icons.credit_card, size: 48),
+            const ListTile(title: Text('اسم صاحب البطاقة'), subtitle: Text('TEST CARD HOLDER')),
+            const ListTile(title: Text('رقم البطاقة'), subtitle: Text('4242 4242 4242 4242')),
+            const ListTile(title: Text('تاريخ الانتهاء / رمز الأمان'), subtitle: Text('12/29 / •••')),
+          ],
+          const Text('لم يتم ربط بوابة الدفع بعد. لن يتم خصم أي مبلغ.'),
+        ],
+      )),
+      actions: [TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('إغلاق'))],
+    ));
   }
 
   @override
