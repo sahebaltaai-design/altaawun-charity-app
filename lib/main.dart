@@ -2195,7 +2195,6 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
   }
 
   void _openQuickDonation() {
-    if (defaultTargetPlatform == TargetPlatform.iOS) return;
     setState(() {
       page = 3;
       customPage = null;
@@ -2498,7 +2497,6 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
       )),
     ])))),
-    if (defaultTargetPlatform != TargetPlatform.iOS)
       Padding(
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 2),
         child: SizedBox(
@@ -2937,6 +2935,12 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
         _feature(Icons.photo_library, 'الصور والفيديوهات'),
       ] else if (page == 3) ...[
         if (defaultTargetPlatform == TargetPlatform.iOS) ...[
+          FilledButton.icon(
+            onPressed: _openQuickDonation,
+            icon: const Icon(Icons.volunteer_activism_outlined),
+            label: const Text('تبرع الآن — معاينة التبرع'),
+          ),
+          const SizedBox(height: 16),
           const _IosDonationInformation(),
         ] else ...[
           FilledButton.icon(
