@@ -47,7 +47,15 @@ class _AccountState extends State<CharityAccountPage> {
     final locales = WidgetsBinding.instance.platformDispatcher.locales;
     for (final locale in locales) {
       final code = locale.countryCode?.toUpperCase() ?? '';
-      if (code.length == 2 && RegExp(r'^[A-Z]+
+      if (code.length == 2 && RegExp(r'^[A-Z]+$').hasMatch(code)) {
+        country.text = code;
+        return;
+      }
+    }
+    // Keep IQ as the fallback when the region is missing.
+  }
+
+  static const base = 'https://www.aytamaliraq.com/wp-json/altaawun-app/v1/';
   static const storage = FlutterSecureStorage();
   final email = TextEditingController();
   final password = TextEditingController();
