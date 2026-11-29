@@ -1664,7 +1664,11 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
             path.contains('/order-pay') || uri.queryParameters.containsKey('add-to-cart');
         if (isDonation && defaultTargetPlatform != TargetPlatform.iOS) setState(() => checkoutUrl = url);
       })),
-      if (isProduct && defaultTargetPlatform != TargetPlatform.iOS) FilledButton.icon(
+      if (isProduct && page == 1) FilledButton.icon(
+        onPressed: () => _openSponsorPreview(Map<String, dynamic>.from(item)),
+        icon: const Icon(Icons.volunteer_activism_outlined),
+        label: const Text('اختيار مدة الكفالة')),
+      if (isProduct && page != 1 && defaultTargetPlatform != TargetPlatform.iOS) FilledButton.icon(
         onPressed: valid ? () {
           final productId = int.tryParse((item['id'] ?? '').toString());
           final productType = (item['type'] ?? 'simple').toString();
@@ -2578,6 +2582,58 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
           const SizedBox(height: 9),
           Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
         ])));
+
+  final Map<String, Map<String, dynamic>> _previewSponsors = {};
+  final Map<String, int> _previewMonths = {};
+
+  void _openSponsorPreview(Map<String, dynamic> product) {
+    final id = (product['id'] ?? '').toString();
+    if (id.isEmpty) return;
+    _previewSponsors[id] = product;
+    _previewMonths.putIfAbsent(id, () => 1);
+    String provider = 'ZainCash';
+    showDialog<void>(context: context, builder: (dialogContext) =>
+      StatefulBuilder(builder: (context, refresh) => AlertDialog(
+        title: const Text('مراجعة الكفالات'),
+        content: SingleChildScrollView(child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final key in _previewSponsors.keys.toList()) ...[
+              Text((_previewSponsors[key]!['name'] ?? '').toString()),
+              Text('السعر المنشور: ${_plainText((_previewSponsors[key]!['price'] ?? '').toString())}'),
+              Row(children: [
+                IconButton(onPressed: _previewMonths[key]! > 1
+                  ? () => refresh(() => _previewMonths[key] = _previewMonths[key]! - 1) : null,
+                  icon: const Icon(Icons.remove)),
+                Expanded(child: Text('${_previewMonths[key]} شهر', textAlign: TextAlign.center)),
+                IconButton(onPressed: _previewMonths[key]! < 120
+                  ? () => refresh(() => _previewMonths[key] = _previewMonths[key]! + 1) : null,
+                  icon: const Icon(Icons.add)),
+                IconButton(onPressed: () => refresh(() {
+                  _previewSponsors.remove(key); _previewMonths.remove(key);
+                }), icon: const Icon(Icons.delete_outline)),
+              ]),
+            ],
+            const Text('يُعتمد الإجمالي والعملة من الموقع بعد تجهيز الربط. هذه معاينة فقط.'),
+            DropdownButton<String>(value: provider, isExpanded: true,
+              items: const [
+                DropdownMenuItem(value: 'ZainCash', child: Text('زين كاش')),
+                DropdownMenuItem(value: 'QiCard', child: Text('كي كارد')),
+              ], onChanged: (v) { if (v != null) refresh(() => provider = v); }),
+          ],
+        )),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('إضافة يتيم آخر / العودة')),
+          FilledButton(onPressed: _previewSponsors.isEmpty ? null : () {
+            Navigator.of(dialogContext).pop();
+            ScaffoldMessenger.of(this.context).showSnackBar(const SnackBar(
+              content: Text('خدمة الدفع الإلكتروني قيد التفعيل. لم يتم خصم أي مبلغ.')));
+          }, child: const Text('ادفع الآن')),
+        ],
+      )));
+  }
 
   Widget _sponsorshipProducts() {
     final categories = wpCategories.where((c) =>
