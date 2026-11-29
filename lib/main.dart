@@ -2628,8 +2628,36 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
             child: const Text('إضافة يتيم آخر / العودة')),
           FilledButton(onPressed: _previewSponsors.isEmpty ? null : () {
             Navigator.of(dialogContext).pop();
-            ScaffoldMessenger.of(this.context).showSnackBar(const SnackBar(
-              content: Text('خدمة الدفع الإلكتروني قيد التفعيل. لم يتم خصم أي مبلغ.')));
+            showDialog<void>(context: this.context, builder: (ctx) => AlertDialog(
+              title: Text(provider),
+              content: SingleChildScrollView(child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text('معاينة فقط — لا تدخل معلومات مالية حقيقية'),
+                  for (final key in _previewSponsors.keys)
+                    Text('${_previewSponsors[key]!['name']} — ${_previewMonths[key]} شهر'),
+                  const SizedBox(height: 12),
+                  if (provider == 'Visa / Mastercard' || provider == 'QiCard') ...[
+                    const Icon(Icons.credit_card, size: 48),
+                    const ListTile(title: Text('اسم صاحب البطاقة'), subtitle: Text('TEST CARD HOLDER')),
+                    const ListTile(title: Text('رقم البطاقة'), subtitle: Text('4242 4242 4242 4242')),
+                    const ListTile(title: Text('تاريخ الانتهاء / CVV'), subtitle: Text('12/29 / •••')),
+                  ] else if (provider == 'ZainCash') ...[
+                    const Text('رقم المحفظة: +964 7XX XXX XXXX'),
+                    const Text('التأكيد عبر بوابة زين كاش الرسمية'),
+                  ] else if (provider == 'PayPal') ...[
+                    const Text('تسجيل الدخول وتأكيد الدفع عبر PayPal'),
+                  ] else ...[
+                    const Icon(Icons.account_balance_wallet_outlined, size: 48),
+                    const Text('البطاقة المحفوظة: •••• 4242'),
+                    const Text('تأكيد الدفع عبر الجهاز'),
+                  ],
+                  const Text('الدفع غير مفعل. لم يتم خصم أي مبلغ.'),
+                ],
+              )),
+              actions: [TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('إغلاق'))],
+            ));
           }, child: const Text('معاينة الدفع')),
         ],
       )));
