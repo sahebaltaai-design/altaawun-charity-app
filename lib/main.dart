@@ -1682,7 +1682,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
               : link;
           setState(() => checkoutUrl = target);
         } : null,
-        icon: const Icon(Icons.shopping_cart_outlined), label: const Text('اختيار الكفالة وإضافتها للسلة')),
+        icon: const _GivingHandsIcon(color: Color(0xFF075C39)), label: const Text('اختيار الكفالة وإضافتها للسلة')),
     ]);
   }
 
@@ -2333,8 +2333,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
                         icon: Badge(
                           isLabelVisible: _cartCount != null && _cartCount! > 0,
                           label: Text((_cartCount ?? 0).toString()),
-                          child: const Icon(Icons.shopping_cart_outlined,
-                            color: Color(0xFF075C39)),
+                          child: const _GivingHandsIcon(color: Color(0xFF075C39)),
                         ),
                       ),
                     Builder(builder: (menuContext) => IconButton(
@@ -2373,7 +2372,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
         icon: Badge(
           isLabelVisible: _cartCount != null && _cartCount! > 0,
           label: Text((_cartCount ?? 0).toString()),
-          child: const Icon(Icons.shopping_cart_outlined, color: green),
+          child: const _GivingHandsIcon(color: green),
         ),
       ), if (page == 0) IconButton(
         tooltip: 'الإشعارات',
@@ -2391,7 +2390,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
         subtitle: const Text('تُحدّث تلقائيًا من لوحة إدارة الموقع'),
         onTap: () { Navigator.pop(context); go(0); },
       ),
-      if (defaultTargetPlatform != TargetPlatform.iOS) ListTile(leading: const Icon(Icons.shopping_cart_outlined, color: green),
+      if (defaultTargetPlatform != TargetPlatform.iOS) ListTile(leading: const _GivingHandsIcon(color: green),
         title: const Text('سلة الكفالات والتبرعات'),
         onTap: () { Navigator.pop(context); _openCart(); }),
       ListTile(
@@ -3181,4 +3180,45 @@ class _CategoryAddFieldState extends State<_CategoryAddField> {
       label: const Text('إضافة'),
     ),
   ]);
+}
+
+class _GivingHandsIcon extends StatelessWidget {
+  final Color color;
+  const _GivingHandsIcon({required this.color});
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 28, height: 28,
+    child: CustomPaint(painter: _GivingHandsPainter(color)),
+  );
+}
+
+class _GivingHandsPainter extends CustomPainter {
+  final Color color;
+  const _GivingHandsPainter(this.color);
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 100, size.height / 100);
+    final p = Paint()..color = color..style = PaintingStyle.fill;
+    final heart = Path()..moveTo(50, 57)
+      ..cubicTo(38, 47, 25, 37, 27, 26)
+      ..cubicTo(29, 12, 44, 12, 50, 23)
+      ..cubicTo(56, 12, 71, 12, 73, 26)
+      ..cubicTo(75, 37, 62, 47, 50, 57)..close();
+    canvas.drawPath(heart, p);
+    final hand = Path()..moveTo(42, 91)..lineTo(20, 73)
+      ..quadraticBezierTo(13, 67, 10, 54)..lineTo(5, 32)
+      ..quadraticBezierTo(4, 25, 10, 26)
+      ..quadraticBezierTo(15, 26, 17, 33)..lineTo(25, 55)
+      ..quadraticBezierTo(29, 49, 35, 55)..lineTo(46, 67)
+      ..quadraticBezierTo(49, 73, 47, 91)..close();
+    canvas.drawPath(hand, p);
+    canvas.translate(100, 0);
+    canvas.scale(-1, 1);
+    canvas.drawPath(hand, p);
+    canvas.restore();
+  }
+  @override
+  bool shouldRepaint(covariant _GivingHandsPainter oldDelegate) =>
+      oldDelegate.color != color;
 }
