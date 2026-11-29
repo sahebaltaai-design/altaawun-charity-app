@@ -194,9 +194,24 @@ class _AltaawunQuickDonationState extends State<AltaawunQuickDonation> {
     );
   }
 
-  void _showPaymentPreview() {
+  Future<void> _showPaymentPreview() async {
     if (!mounted) return;
     final name = _methods[_payment] ?? '';
+    final approved = await showDialog<bool>(context: context, builder: (review) => AlertDialog(
+      title: const Text('مراجعة التبرع'),
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('المبلغ: ${_amount.text} $_currency'),
+        Text('وسيلة الدفع: $name'),
+        const Divider(),
+        const Text('الرسوم والإجمالي النهائي: بانتظار تأكيد البوابة'),
+        const Text('معاينة فقط — لا خصم مالي'),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(review).pop(false), child: const Text('تعديل الطلب')),
+        FilledButton(onPressed: () => Navigator.of(review).pop(true), child: const Text('تأكيد ومتابعة الدفع')),
+      ],
+    ));
+    if (approved != true || !mounted) return;
     final lower = name.toLowerCase();
     final wallet = lower.contains('apple') || lower.contains('google');
     final zain = lower.contains('zain');
@@ -215,14 +230,14 @@ class _AltaawunQuickDonationState extends State<AltaawunQuickDonation> {
             const Icon(Icons.account_balance_wallet_outlined, size: 48),
             const Text('البطاقة المحفوظة: •••• 4242'),
             const Text('تأكيد الدفع عبر الجهاز عند تفعيل البوابة'),
-                  FilledButton(style: FilledButton.styleFrom(backgroundColor: const Color(0xFF111111), foregroundColor: const Color(0xFFFFFFFF)), onPressed: () => showDialog<void>(context: ctx, builder: (d) => AlertDialog(title: const Text('معاينة الدفع'), content: const Text('بوابة الدفع غير مرتبطة بهذه الواجهة بعد. لم يتم خصم أي مبلغ.'), actions: [TextButton(onPressed: () => Navigator.of(d).pop(), child: const Text('إغلاق'))])), child: Text(lower.contains('apple') ? 'Pay with Apple Pay' : 'Pay with G Pay')),
+                  FilledButton(style: FilledButton.styleFrom(backgroundColor: const Color(0xFF111111), foregroundColor: const Color(0xFFFFFFFF)), onPressed: () => showDialog<void>(context: ctx, builder: (d) => AlertDialog(title: const Text('نتيجة الدفع التجريبي'), content: const Text('اكتملت المعاينة فقط. لم يتم خصم مبلغ أو إصدار إيصال أو تسجيل طلب مدفوع.'), actions: [TextButton(onPressed: () => Navigator.of(d).pop(), child: const Text('إغلاق'))])), child: Text(lower.contains('apple') ? 'Pay with Apple Pay' : 'Pay with G Pay')),
           ] else if (zain) ...[
             const Text('رقم المحفظة: +964 7XX XXX XXXX'),
             const Text('التأكيد عبر بوابة زين كاش الرسمية'),
-                  FilledButton(style: FilledButton.styleFrom(backgroundColor: const Color(0xFF075C39), foregroundColor: const Color(0xFFFFFFFF)), onPressed: () => showDialog<void>(context: ctx, builder: (d) => AlertDialog(title: const Text('معاينة الدفع'), content: const Text('بوابة الدفع غير مرتبطة بهذه الواجهة بعد. لم يتم خصم أي مبلغ.'), actions: [TextButton(onPressed: () => Navigator.of(d).pop(), child: const Text('إغلاق'))])), child: Text('المتابعة إلى ZainCash')),
+                  FilledButton(style: FilledButton.styleFrom(backgroundColor: const Color(0xFF075C39), foregroundColor: const Color(0xFFFFFFFF)), onPressed: () => showDialog<void>(context: ctx, builder: (d) => AlertDialog(title: const Text('نتيجة الدفع التجريبي'), content: const Text('اكتملت المعاينة فقط. لم يتم خصم مبلغ أو إصدار إيصال أو تسجيل طلب مدفوع.'), actions: [TextButton(onPressed: () => Navigator.of(d).pop(), child: const Text('إغلاق'))])), child: Text('المتابعة إلى ZainCash')),
           ] else if (paypal) ...[
             const Text('تسجيل الدخول وتأكيد الدفع عبر PayPal'),
-                  FilledButton(style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFFC439), foregroundColor: const Color(0xFF003087)), onPressed: () => showDialog<void>(context: ctx, builder: (d) => AlertDialog(title: const Text('معاينة الدفع'), content: const Text('بوابة الدفع غير مرتبطة بهذه الواجهة بعد. لم يتم خصم أي مبلغ.'), actions: [TextButton(onPressed: () => Navigator.of(d).pop(), child: const Text('إغلاق'))])), child: Text('Pay with PayPal')),
+                  FilledButton(style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFFC439), foregroundColor: const Color(0xFF003087)), onPressed: () => showDialog<void>(context: ctx, builder: (d) => AlertDialog(title: const Text('نتيجة الدفع التجريبي'), content: const Text('اكتملت المعاينة فقط. لم يتم خصم مبلغ أو إصدار إيصال أو تسجيل طلب مدفوع.'), actions: [TextButton(onPressed: () => Navigator.of(d).pop(), child: const Text('إغلاق'))])), child: Text('Pay with PayPal')),
           ] else ...[
             const Icon(Icons.credit_card, size: 48),
             const Text('اختر بيانات الاختبار فقط؛ لا يمكن إدخال بطاقة حقيقية.'),
@@ -250,7 +265,7 @@ class _AltaawunQuickDonationState extends State<AltaawunQuickDonation> {
                     FilledButton(onPressed: () => showDialog<void>(
                       context: ctx,
                       builder: (testContext) => AlertDialog(
-                        title: const Text('محاكاة الدفع'),
+                        title: const Text('نتيجة الدفع التجريبي'),
                         content: const Text('هذه محاكاة فقط. لم يتم إرسال بيانات أو خصم مبلغ أو تسجيل كفالة مدفوعة.'),
                         actions: [TextButton(onPressed: () => Navigator.of(testContext).pop(), child: const Text('حسناً'))],
                       ),
