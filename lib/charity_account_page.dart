@@ -369,6 +369,41 @@ class _AccountState extends State<CharityAccountPage> {
     }
   }
 
+  Widget _orderCard(Map order) {
+    final currency = order['currency']?.toString() ?? '';
+    final status = order['status']?.toString() ?? '';
+    const labels = <String, String>{
+      'pending': 'بانتظار الدفع', 'processing': 'قيد المعالجة',
+      'completed': 'مكتمل', 'on-hold': 'قيد الانتظار',
+      'cancelled': 'ملغى', 'refunded': 'مسترجع', 'failed': 'فشل الطلب',
+    };
+    final items = order['items'];
+    final paid = order['paid'];
+    final refunded = num.tryParse(order['refunded_total']?.toString() ?? '');
+    return Card(child: ExpansionTile(
+      leading: const Icon(Icons.receipt_long_outlined, color: Color(0xFF00652A)),
+      title: Text('طلب رقم ${order['id'] ?? ''}'),
+      subtitle: Text('${order['date'] ?? ''} | ${labels[status] ?? status}\n${order['total'] ?? ''} $currency'),
+      childrenPadding: const EdgeInsets.all(16),
+      expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(paid == true ? 'الدفع: مؤكد من الموقع' : paid == false ? 'الدفع: غير مؤكد حاليًا' : 'الدفع: لا تتوفر بيانات'),
+        if (order['paid_date'] != null) Text('تاريخ الدفع: ${order['paid_date']}'),
+        if (refunded != null && refunded > 0) Text('المبلغ المسترجع: $refunded $currency'),
+        const Divider(),
+        if (items is List && items.isNotEmpty)
+          for (final item in items)
+            if (item is Map) ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(item['name']?.toString() ?? ''),
+              subtitle: Text('العدد: ${item['quantity'] ?? ''}'),
+              trailing: Text('${item['total'] ?? ''} $currency'),
+            ),
+        if (items is! List || items.isEmpty) const Text('لا تتوفر تفاصيل المواد لهذا الطلب'),
+      ],
+    ));
+  }
+
   @override
   Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(18), children: [
     const SizedBox(height: 16),
@@ -411,13 +446,11 @@ class _AccountState extends State<CharityAccountPage> {
         onTap: widget.onOpenCart,
       )),
       const SizedBox(height: 14),
-      Row(children: [const Expanded(child: Text('كفالاتي وطلباتي', style: TextStyle(fontWeight: FontWeight.bold))),
-        IconButton(onPressed: busy ? null : loadOrders, icon: const Icon(Icons.refresh))]),
-      if (orders.isEmpty && error == null) const Card(child: ListTile(title: Text('لا تظهر طلبات مرتبطة بهذا الحساب حاليًا'), subtitle: Text('إذا كانت لديك طلبات سابقة، تواصل مع الجمعية للتحقق من ربطها بحسابك.'))),
-      for (final order in orders) if (order is Map) Card(child: ListTile(
-        title: Text('طلب رقم ' + (order['id']?.toString() ?? '')),
-        subtitle: Text('التاريخ: ' + (order['date']?.toString() ?? '') + ' | الحالة: ' + (order['status']?.toString() ?? '')),
-        trailing: Text((order['total']?.toString() ?? '') + ' ' + (order['currency']?.toString() ?? '')))),
+      Row(children: [const Expanded(child: Text('تبرعاتي وكفالاتي', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold))),
+        IconButton(onPressed: busy ? null : loadOrders, icon: const Icon(Icons.refresh), tooltip: 'تحديث السجل')]),
+      const Text('آخر 30 طلبًا مرتبطًا بحسابك'),
+      if (orders.isEmpty && error == null && !busy) const Card(child: ListTile(title: Text('لا تظهر طلبات مرتبطة بهذا الحساب حاليًا'), subtitle: Text('إذا كانت لديك طلبات سابقة، تواصل مع الجمعية للتحقق من ربطها بحسابك.'))),
+      for (final order in orders) if (order is Map) _orderCard(order),
       OutlinedButton.icon(onPressed: busy ? null : logout, icon: const Icon(Icons.logout), label: const Text('تسجيل الخروج')),
       const SizedBox(height: 10),
       TextButton.icon(
