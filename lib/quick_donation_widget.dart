@@ -94,7 +94,7 @@ class _AltaawunQuickDonationState extends State<AltaawunQuickDonation> {
         if (item is Map) {
           final id = (item['id'] ?? '').toString();
           final name = (item['name'] ?? '').toString();
-          if (id.isNotEmpty && name.isNotEmpty) categories[id] = name;
+          if (id.isNotEmpty && name.isNotEmpty) categories[id] = id == 'orphans' && name == 'كفالة الأيتام' ? 'دعم الأيتام' : name;
         }
       }
       final methods = <String, String>{};
@@ -105,6 +105,10 @@ class _AltaawunQuickDonationState extends State<AltaawunQuickDonation> {
           if (id.isNotEmpty && name.isNotEmpty) methods[id] = name;
         }
       }
+      methods.putIfAbsent('preview_card', () => 'Visa / Mastercard');
+      methods.putIfAbsent('preview_paypal', () => 'PayPal');
+      methods.putIfAbsent('preview_google', () => 'Google Pay');
+      methods.putIfAbsent('preview_apple', () => 'Apple Pay');
       methods.putIfAbsent('preview_zaincash', () => 'ZainCash — زين كاش');
       methods.putIfAbsent('preview_qicard', () => 'QiCard — كي كارد');
       final usdRate = raw['usd_to_iqd_rate'] is num
@@ -141,7 +145,7 @@ class _AltaawunQuickDonationState extends State<AltaawunQuickDonation> {
     } catch (e) {
       if (mounted) setState(() {
         _loading = false;
-        _error = e.toString().replaceFirst('Exception: ', '');
+        _error = 'تعذر الاتصال بخدمة التبرع. تحقق من الإنترنت وأعد المحاولة.';
         _enabled = false;
       });
     } finally {
@@ -213,7 +217,7 @@ class _AltaawunQuickDonationState extends State<AltaawunQuickDonation> {
           if (!_loading && _error != null)
             OutlinedButton.icon(onPressed: _refresh,
               icon: const Icon(Icons.refresh), label: const Text('إعادة المحاولة')),
-          if (!_loading && !_enabled)
+          if (!_loading && !_enabled && _error == null)
             const Padding(padding: EdgeInsets.symmetric(vertical: 10),
               child: Text('خدمة التبرع السريع غير مفعّلة حاليًا. يمكن للمسؤول تفعيلها من إعدادات التبرع السريع في WordPress.')),
           if (!_loading && _enabled) ...[
@@ -292,15 +296,15 @@ class _AltaawunQuickDonationState extends State<AltaawunQuickDonation> {
               ),
             ),
             const SizedBox(height: 14),
-            DropdownButtonFormField<String>(
-              value: _payment,
-              decoration: const InputDecoration(labelText: 'طريقة الدفع',
-                border: OutlineInputBorder()),
-              isExpanded: true,
-              items: _methods.entries.map((entry) =>
-                DropdownMenuItem<String>(value: entry.key, child: Text(entry.value))).toList(),
-              onChanged: _methods.isNotEmpty ? (value) => setState(() => _payment = value) : null,
-            ),
+            const Text('اختر طريقة الدفع — معاينة', style: TextStyle(fontWeight: FontWeight.bold)),
+            for (final entry in _methods.entries)
+              RadioListTile<String>(
+                value: entry.key, groupValue: _payment,
+                title: Text(entry.value),
+                subtitle: const Text('معاينة فقط — الدفع غير متاح'),
+                secondary: Icon(entry.key.contains('zain') || entry.key.contains('pay') || entry.key.contains('google') || entry.key.contains('apple') ? Icons.account_balance_wallet_outlined : Icons.credit_card),
+                onChanged: (value) => setState(() => _payment = value),
+              ),
             const SizedBox(height: 12),
             TextField(controller: _notes, maxLines: 2, maxLength: 500,
               decoration: const InputDecoration(labelText: 'ملاحظات (اختياري)',
@@ -318,7 +322,7 @@ class _AltaawunQuickDonationState extends State<AltaawunQuickDonation> {
                 ? const SizedBox(width: 17, height: 17,
                     child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(Icons.volunteer_activism_outlined),
-              label: Text(_sending ? 'جارٍ تجهيز التبرع...' : 'ادفع الآن'),
+              label: Text(_sending ? 'جارٍ تجهيز التبرع...' : 'معاينة الدفع'),
             ),
             const SizedBox(height: 8),
             const Text('هذه معاينة للتبرع فقط؛ الدفع الحقيقي غير متاح حاليًا.',
