@@ -359,7 +359,11 @@ class _CheckoutContentState extends State<_CheckoutContent> {
   bool _errorReported = false;
   static const _authStorage = FlutterSecureStorage();
   Future<void> _loadCheckoutWithAccount(String destination) async {
-    if (widget.allowSiteNavigation || !(Uri.tryParse(destination)?.path.toLowerCase().contains('/cart') ?? false)) {
+    final target = Uri.tryParse(destination);
+    if (widget.allowSiteNavigation || target == null || target.scheme != 'https' ||
+        !const ['www.aytamaliraq.com', 'aytamaliraq.com'].contains(target.host) ||
+        !(target.path.contains('/cart') || target.path.contains('/checkout') ||
+          target.queryParameters.containsKey('altaawun_qd'))) {
       await controller.loadRequest(Uri.parse(destination));
       return;
     }
@@ -368,7 +372,8 @@ class _CheckoutContentState extends State<_CheckoutContent> {
       if (token != null && token.isNotEmpty) {
         final response = await http.post(
           Uri.parse('https://www.aytamaliraq.com/wp-json/altaawun-app/v1/cart-session'),
-          headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'},
+          headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json', 'Content-Type': 'application/json'},
+          body: jsonEncode({'destination': destination}),
         ).timeout(const Duration(seconds: 15));
         if (response.statusCode == 200) {
           final payload = jsonDecode(response.body);
@@ -412,6 +417,14 @@ class _CheckoutContentState extends State<_CheckoutContent> {
             // External payment providers may be needed after the user begins checkout.
             final current = await controller.currentUrl();
             final currentPath = Uri.tryParse(current ?? '')?.path.toLowerCase() ?? '';
+            final currentUri = Uri.tryParse(current ?? '');
+            final isZainCash = host == 'pg-api.zaincash.iq' || host == 'pg-api-uat.zaincash.iq';
+            final fromZainCash = currentUri != null &&
+                const ['pg-api.zaincash.iq', 'pg-api-uat.zaincash.iq'].contains(currentUri.host);
+            final fromCheckout = currentUri != null &&
+                const ['aytamaliraq.com', 'www.aytamaliraq.com'].contains(currentUri.host) &&
+                (currentPath.contains('/checkout') || currentPath.contains('/order-pay'));
+            if (isZainCash && (fromCheckout || fromZainCash)) return NavigationDecision.navigate;
             return currentPath.contains('/checkout') || currentPath.contains('/order-pay')
                 ? NavigationDecision.navigate : NavigationDecision.prevent;
           }
@@ -422,12 +435,22 @@ class _CheckoutContentState extends State<_CheckoutContent> {
           final isCheckout = path.contains('/checkout') || path.contains('/cart') ||
               path.contains('/order-pay') || path.contains('/order-received') ||
               path.contains('/my-account') || path.contains('/wc-api/');
-          final isAction = uri.queryParameters.containsKey('altaawun_cart_bridge') ||
+          final isZainReturn = path == '/wp-json/altaawun-zaincash/v1/redirect' ||
+              path == '/wp-json/altaawun-zaincash/v1/redirect/';
+          final isAction = isZainReturn ||
+              (path == '/' && uri.queryParameters.containsKey('azc_return') && uri.queryParameters.containsKey('azc_key')) ||
+              (path == '/' && const ['pg-api.zaincash.iq', 'pg-api-uat.zaincash.iq'].contains(Uri.tryParse(await controller.currentUrl() ?? '')?.host)) ||
+              (uri.queryParameters.containsKey('altaawun_qd') && uri.queryParameters.containsKey('qd_sig')) ||
+              uri.queryParameters.containsKey('altaawun_cart_bridge') ||
               uri.queryParameters.containsKey('add-to-cart') ||
               uri.queryParameters.containsKey('wc-ajax') ||
               uri.queryParameters.containsKey('remove_item') ||
               uri.queryParameters.containsKey('undo_item');
-          return isOriginal || isCheckout || isAction
+          final currentUri = Uri.tryParse(await controller.currentUrl() ?? '');
+          final isReturnHome = path == '/' && currentUri != null &&
+              const ['aytamaliraq.com', 'www.aytamaliraq.com'].contains(currentUri.host) &&
+              (currentUri.path.startsWith('/wp-json/altaawun-zaincash/v1/redirect') || currentUri.queryParameters.containsKey('azc_return'));
+          return isOriginal || isCheckout || isAction || isReturnHome
               ? NavigationDecision.navigate : NavigationDecision.prevent;
         },
         onWebResourceError: (error) {
@@ -450,7 +473,8 @@ class _CheckoutContentState extends State<_CheckoutContent> {
           }
         },
       ))
-      ..loadRequest(Uri.parse(widget.url));
+      ;
+    _loadCheckoutWithAccount(widget.url);
   }
   // Remove unrelated site chrome only while the embedded cart/checkout is open.
   // Keep WooCommerce forms, payment gateways, and order details untouched.
