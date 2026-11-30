@@ -2595,7 +2595,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
     _previewSponsors[id] = product;
     _previewMonths.putIfAbsent(id, () => 1);
     _previewAmountUnits.putIfAbsent(id, () => 1);
-    String provider = 'Visa / Mastercard';
+    String provider = 'Visa';
     showDialog<void>(context: context, builder: (dialogContext) =>
       StatefulBuilder(builder: (context, refresh) => AlertDialog(
         title: const Text('مراجعة الكفالات'),
@@ -2628,10 +2628,12 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
             ],
             const Text('يُعتمد الإجمالي والعملة من الموقع بعد تجهيز الربط. هذه معاينة فقط.'),
             const Text('اختر وسيلة الدفع — معاينة فقط'),
-            for (final method in ['Visa / Mastercard', 'QiCard', 'ZainCash', 'PayPal', if (defaultTargetPlatform == TargetPlatform.android) 'Google Pay', if (defaultTargetPlatform == TargetPlatform.iOS) 'Apple Pay'])
+            for (final method in ['Visa', 'Mastercard', 'QiCard', 'ZainCash', 'PayPal', 'Google Pay', 'Apple Pay'])
               RadioListTile<String>(value: method, groupValue: provider,
-                title: Text(method), subtitle: const Text('الدفع غير مفعل'),
-                onChanged: (v) { if (v != null) refresh(() => provider = v); }),
+                title: Text(method),
+                secondary: Image.asset('assets/${method.toLowerCase().replaceAll(' ', '_')}.png', width: 64, height: 40, fit: BoxFit.contain),
+                subtitle: Text(method == 'ZainCash' ? 'قريبًا' : (method == 'Apple Pay' && defaultTargetPlatform != TargetPlatform.iOS) || (method == 'Google Pay' && defaultTargetPlatform != TargetPlatform.android) ? 'غير متاح على هذا الجهاز' : 'الدفع غير مفعل'),
+                onChanged: method == 'ZainCash' || (method == 'Apple Pay' && defaultTargetPlatform != TargetPlatform.iOS) || (method == 'Google Pay' && defaultTargetPlatform != TargetPlatform.android) ? null : (v) { if (v != null) refresh(() => provider = v); }),
           ],
         )),
         actions: [
@@ -2666,7 +2668,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
                   for (final key in _previewSponsors.keys)
                     Text('${_previewSponsors[key]!['name']} — ${_previewMonths[key]} شهر — ${_previewAmountUnits[key]} × السعر الأساسي'),
                   const SizedBox(height: 12),
-                  if (provider == 'Visa / Mastercard' || provider == 'QiCard') ...[
+                  if (provider == 'Visa' || provider == 'Mastercard' || provider == 'QiCard') ...[
                     const Icon(Icons.credit_card, size: 48),
                     const Text('اختر بيانات الاختبار فقط؛ لا يمكن إدخال بطاقة حقيقية.'),
                     DropdownButtonFormField<String>(
