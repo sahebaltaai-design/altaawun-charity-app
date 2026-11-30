@@ -25,6 +25,7 @@ class _AltaawunQuickDonationState extends State<AltaawunQuickDonation> {
 
   Timer? _categoryTimer;
   bool _refreshing = false;
+  bool _hasConfiguration = false;
   bool _loading = true;
   bool _sending = false;
   bool _enabled = false;
@@ -121,6 +122,8 @@ class _AltaawunQuickDonationState extends State<AltaawunQuickDonation> {
 
       if (!mounted) return;
       setState(() {
+        _hasConfiguration = true;
+        _error = null;
         _enabled = raw['enabled'] == true;
         _checkoutReady = raw['checkout_ready'] == true;
         _categories..clear()..addAll(categories);
@@ -139,14 +142,16 @@ class _AltaawunQuickDonationState extends State<AltaawunQuickDonation> {
         if (!usdAvailable && _currency == 'USD') _currency = 'IQD';
         if (iqd.isNotEmpty) _iqdAmounts = iqd;
         if (usd.isNotEmpty) _usdAmounts = usd;
-        if (!background || _amount.text.isEmpty) _amount.text = (_currency == 'IQD' ? _iqdAmounts : _usdAmounts).first.toString();
+        if (_amount.text.isEmpty) _amount.text = (_currency == 'IQD' ? _iqdAmounts : _usdAmounts).first.toString();
         _loading = false;
       });
     } catch (e) {
       if (mounted) setState(() {
         _loading = false;
-        _error = 'تعذر الاتصال بخدمة التبرع. تحقق من الإنترنت وأعد المحاولة.';
-        _enabled = false;
+        if (!_hasConfiguration) {
+          _error = 'تعذر الاتصال بخدمة التبرع. تحقق من الإنترنت وأعد المحاولة.';
+          _enabled = false;
+        }
       });
     } finally {
       _refreshing = false;
