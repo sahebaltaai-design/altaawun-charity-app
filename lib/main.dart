@@ -2915,20 +2915,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
     ));
   }
 
-  Widget _accountPage() => Column(children: [
-    Expanded(child: CharityAccountPage(cartCount: _cartCount, onOpenCart: _openCart)),
-    SafeArea(top: false, child: Padding(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
-      child: SizedBox(width: double.infinity, child: FilledButton.icon(
-        onPressed: _openAppSettings,
-        icon: const Icon(Icons.settings_outlined),
-        label: const Padding(
-          padding: EdgeInsets.symmetric(vertical: 12),
-          child: Text('الإعدادات  Settings', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-        ),
-      )),
-    )),
-  ]);
+  Widget _accountPage() => CharityAccountPage(cartCount: _cartCount, onOpenCart: _openCart);
 
   Widget _section() {
     final descriptions = [
