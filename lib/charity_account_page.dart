@@ -13,6 +13,43 @@ class CharityAccountPage extends StatefulWidget {
 }
 
 class _AccountState extends State<CharityAccountPage> {
+  static const Map<String, String> _phoneDialCodes = {
+    'IQ': '+964', 'US': '+1', 'CA': '+1', 'GB': '+44', 'AE': '+971',
+    'SA': '+966', 'KW': '+965', 'QA': '+974', 'BH': '+973',
+    'OM': '+968', 'JO': '+962', 'LB': '+961', 'SY': '+963',
+    'TR': '+90', 'IR': '+98', 'EG': '+20', 'YE': '+967',
+    'PS': '+970', 'DE': '+49', 'FR': '+33', 'NL': '+31',
+    'BE': '+32', 'SE': '+46', 'NO': '+47', 'DK': '+45',
+    'FI': '+358', 'CH': '+41', 'AT': '+43', 'IT': '+39',
+    'ES': '+34', 'PT': '+351', 'AU': '+61', 'NZ': '+64',
+    'IN': '+91', 'PK': '+92', 'AF': '+93', 'BD': '+880',
+    'MY': '+60', 'ID': '+62', 'PH': '+63', 'JP': '+81',
+    'CN': '+86', 'KR': '+82', 'ZA': '+27', 'BR': '+55',
+    'MX': '+52', 'MA': '+212', 'DZ': '+213', 'TN': '+216',
+    'LY': '+218', 'SD': '+249',
+  };
+
+  String get _dialPrefix => _phoneDialCodes[country.text.trim().toUpperCase()] ?? '';
+  String get _internationalPhone {
+    final input = phone.text.trim();
+    if (input.startsWith('+') || _dialPrefix.isEmpty) return input;
+    final digits = input.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.isEmpty) return input;
+    final national = digits.startsWith('0') ? digits.substring(1) : digits;
+    return '$_dialPrefix$national';
+  }
+
+  void _suggestDeviceCountry() {
+    final locales = WidgetsBinding.instance.platformDispatcher.locales;
+    for (final locale in locales) {
+      final code = locale.countryCode?.toUpperCase() ?? '';
+      if (code.length == 2 && RegExp(r'^[A-Z]+$').hasMatch(code)) {
+        country.text = code;
+        return;
+      }
+    }
+  }
+
   static const base = 'https://www.aytamaliraq.com/wp-json/altaawun-app/v1/';
   static const storage = FlutterSecureStorage();
   final email = TextEditingController();
@@ -34,7 +71,7 @@ class _AccountState extends State<CharityAccountPage> {
   bool busy = false;
 
   @override
-  void initState() { super.initState(); restore(); }
+  void initState() { super.initState(); _suggestDeviceCountry(); restore(); }
   @override
   void dispose() { email.dispose(); password.dispose(); name.dispose(); surname.dispose(); phone.dispose(); country.dispose(); province.dispose(); city.dispose(); address.dispose(); code.dispose(); super.dispose(); }
 
@@ -133,7 +170,7 @@ class _AccountState extends State<CharityAccountPage> {
           'name': '${name.text.trim()} ${surname.text.trim()}',
           'billing_first_name': name.text.trim(),
           'billing_last_name': surname.text.trim(),
-          'billing_phone': phone.text.trim(),
+          'billing_phone': _internationalPhone,
           'billing_country': country.text.trim().toUpperCase(),
           'billing_state': province.text.trim(),
           'billing_city': city.text.trim(),
@@ -332,6 +369,41 @@ class _AccountState extends State<CharityAccountPage> {
     }
   }
 
+  Widget _orderCard(Map order) {
+    final currency = order['currency']?.toString() ?? '';
+    final status = order['status']?.toString() ?? '';
+    const labels = <String, String>{
+      'pending': 'بانتظار الدفع', 'processing': 'قيد المعالجة',
+      'completed': 'مكتمل', 'on-hold': 'قيد الانتظار',
+      'cancelled': 'ملغى', 'refunded': 'مسترجع', 'failed': 'فشل الطلب',
+    };
+    final items = order['items'];
+    final paid = order['paid'];
+    final refunded = num.tryParse(order['refunded_total']?.toString() ?? '');
+    return Card(child: ExpansionTile(
+      leading: const Icon(Icons.receipt_long_outlined, color: Color(0xFF00652A)),
+      title: Text('طلب رقم ${order['id'] ?? ''}'),
+      subtitle: Text('${order['date'] ?? ''} | ${labels[status] ?? status}\n${order['total'] ?? ''} $currency'),
+      childrenPadding: const EdgeInsets.all(16),
+      expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(paid == true ? 'الدفع: مؤكد من الموقع' : paid == false ? 'الدفع: غير مؤكد حاليًا' : 'الدفع: لا تتوفر بيانات'),
+        if (order['paid_date'] != null) Text('تاريخ الدفع: ${order['paid_date']}'),
+        if (refunded != null && refunded > 0) Text('المبلغ المسترجع: $refunded $currency'),
+        const Divider(),
+        if (items is List && items.isNotEmpty)
+          for (final item in items)
+            if (item is Map) ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(item['name']?.toString() ?? ''),
+              subtitle: Text('العدد: ${item['quantity'] ?? ''}'),
+              trailing: Text('${item['total'] ?? ''} $currency'),
+            ),
+        if (items is! List || items.isEmpty) const Text('لا تتوفر تفاصيل المواد لهذا الطلب'),
+      ],
+    ));
+  }
+
   @override
   Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(18), children: [
     const SizedBox(height: 16),
@@ -374,21 +446,19 @@ class _AccountState extends State<CharityAccountPage> {
         onTap: widget.onOpenCart,
       )),
       const SizedBox(height: 14),
-      Row(children: [const Expanded(child: Text('كفالاتي وطلباتي', style: TextStyle(fontWeight: FontWeight.bold))),
-        IconButton(onPressed: busy ? null : loadOrders, icon: const Icon(Icons.refresh))]),
-      if (orders.isEmpty && error == null) const Card(child: ListTile(title: Text('لا تظهر طلبات مرتبطة بهذا الحساب حاليًا'), subtitle: Text('إذا كانت لديك طلبات سابقة، تواصل مع الجمعية للتحقق من ربطها بحسابك.'))),
-      for (final order in orders) if (order is Map) Card(child: ListTile(
-        title: Text('طلب رقم ' + (order['id']?.toString() ?? '')),
-        subtitle: Text('التاريخ: ' + (order['date']?.toString() ?? '') + ' | الحالة: ' + (order['status']?.toString() ?? '')),
-        trailing: Text((order['total']?.toString() ?? '') + ' ' + (order['currency']?.toString() ?? '')))),
+      Row(children: [const Expanded(child: Text('تبرعاتي وكفالاتي', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold))),
+        IconButton(onPressed: busy ? null : loadOrders, icon: const Icon(Icons.refresh), tooltip: 'تحديث السجل')]),
+      const Text('آخر 30 طلبًا مرتبطًا بحسابك'),
+      if (orders.isEmpty && error == null && !busy) const Card(child: ListTile(title: Text('لا تظهر طلبات مرتبطة بهذا الحساب حاليًا'), subtitle: Text('إذا كانت لديك طلبات سابقة، تواصل مع الجمعية للتحقق من ربطها بحسابك.'))),
+      for (final order in orders) if (order is Map) _orderCard(order),
       OutlinedButton.icon(onPressed: busy ? null : logout, icon: const Icon(Icons.logout), label: const Text('تسجيل الخروج')),
-      if (Platform.isIOS) ...[
       const SizedBox(height: 10),
       TextButton.icon(
         onPressed: busy ? null : deleteAccount,
         icon: const Icon(Icons.delete_forever_outlined, color: Colors.red),
         label: const Text('حذف حسابي نهائيًا', style: TextStyle(color: Colors.red)),
       ),
+      if (Platform.isIOS) ...[
       OutlinedButton.icon(onPressed: busy ? null : checkDeletionEligibility,
         icon: const Icon(Icons.verified_user_outlined),
         label: const Text('فحص صلاحية حذف الحساب (دون حذف)')),
@@ -402,9 +472,32 @@ class _AccountState extends State<CharityAccountPage> {
         const SizedBox(height: 12),
         TextField(controller: surname, decoration: const InputDecoration(labelText: 'اسم العائلة', border: OutlineInputBorder())),
         const SizedBox(height: 12),
-        TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'رقم الهاتف', border: OutlineInputBorder())),
+        TextField(
+          controller: country,
+          textCapitalization: TextCapitalization.characters,
+          maxLength: 2,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            labelText: 'الدولة (تُحدد من إعدادات الجهاز ويمكن تغييرها)',
+            helperText: _dialPrefix.isEmpty
+                ? 'أدخل رمز الدولة بحرفين، مثل IQ أو US'
+                : 'رمز الاتصال الدولي: $_dialPrefix',
+            border: const OutlineInputBorder(),
+            counterText: '',
+          ),
+        ),
         const SizedBox(height: 12),
-        TextField(controller: country, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'رمز الدولة مثل IQ أو US', border: OutlineInputBorder())),
+        TextField(
+          controller: phone,
+          keyboardType: TextInputType.phone,
+          textDirection: TextDirection.ltr,
+          decoration: InputDecoration(
+            labelText: 'رقم الهاتف',
+            prefixText: _dialPrefix.isEmpty ? null : '$_dialPrefix ',
+            helperText: 'يمكنك كتابة الرقم مع + رمز الدولة أيضًا',
+            border: const OutlineInputBorder(),
+          ),
+        ),
         const SizedBox(height: 12),
         TextField(controller: province, decoration: const InputDecoration(labelText: 'المحافظة أو الولاية', border: OutlineInputBorder())),
         const SizedBox(height: 12),

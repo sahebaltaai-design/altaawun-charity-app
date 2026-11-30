@@ -37,3 +37,10 @@ flutter:
     - assets/png_style_emblem_the_same_arabic_logo_arched_em.png
     - assets/home_hero.jpg
     - assets/tones/
+    - assets/visa.png
+    - assets/mastercard.png
+    - assets/paypal.png
+    - assets/apple_pay.png
+    - assets/google_pay.png
+    - assets/qicard.png
+    - assets/zaincash.png

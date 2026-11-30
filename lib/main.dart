@@ -500,7 +500,10 @@ class _CheckoutContentState extends State<_CheckoutContent> {
   function parse(doc){
     var fields = Array.from(doc.querySelectorAll(
       '.woocommerce-cart-form input.qty, .wc-block-cart-items input.wc-block-components-quantity-selector__input, .wc-block-cart-items input[type="number"]'));
-    if(fields.length) return fields.reduce(function(sum,el){return sum+(parseInt(el.value,10)||0);},0);
+    // Quantity represents the sponsorship amount multiplier, not orphan count.
+    var itemRows = doc.querySelectorAll('.woocommerce-cart-form .cart_item, .wc-block-cart-items__row');
+    if(itemRows.length) return itemRows.length;
+    if(fields.length) return new Set(fields.map(function(el){return el.closest('.cart_item, .wc-block-cart-items__row, tr') || el;})).size;
     var empty = doc.querySelector('.cart-empty, .wc-block-cart__empty-cart__title, .wc-block-cart__empty-cart');
     if(empty) return 0;
     var rows = doc.querySelectorAll('.woocommerce-cart-form .cart_item, .wc-block-cart-items__row');
@@ -1664,7 +1667,11 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
             path.contains('/order-pay') || uri.queryParameters.containsKey('add-to-cart');
         if (isDonation && defaultTargetPlatform != TargetPlatform.iOS) setState(() => checkoutUrl = url);
       })),
-      if (isProduct && defaultTargetPlatform != TargetPlatform.iOS) FilledButton.icon(
+      if (isProduct && page == 1) FilledButton.icon(
+        onPressed: () => _openSponsorPreview(Map<String, dynamic>.from(item)),
+        icon: const Icon(Icons.volunteer_activism_outlined),
+        label: const Text('اختيار مدة الكفالة')),
+      if (isProduct && page != 1 && defaultTargetPlatform != TargetPlatform.iOS) FilledButton.icon(
         onPressed: valid ? () {
           final productId = int.tryParse((item['id'] ?? '').toString());
           final productType = (item['type'] ?? 'simple').toString();
@@ -1675,7 +1682,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
               : link;
           setState(() => checkoutUrl = target);
         } : null,
-        icon: const Icon(Icons.shopping_cart_outlined), label: const Text('اختيار الكفالة وإضافتها للسلة')),
+        icon: const _GivingHandsIcon(color: Color(0xFF075C39)), label: const Text('اختيار الكفالة وإضافتها للسلة')),
     ]);
   }
 
@@ -2195,7 +2202,6 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
   }
 
   void _openQuickDonation() {
-    if (defaultTargetPlatform == TargetPlatform.iOS) return;
     setState(() {
       page = 3;
       customPage = null;
@@ -2327,8 +2333,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
                         icon: Badge(
                           isLabelVisible: _cartCount != null && _cartCount! > 0,
                           label: Text((_cartCount ?? 0).toString()),
-                          child: const Icon(Icons.shopping_cart_outlined,
-                            color: Color(0xFF075C39)),
+                          child: const _GivingHandsIcon(color: Color(0xFF075C39)),
                         ),
                       ),
                     Builder(builder: (menuContext) => IconButton(
@@ -2367,7 +2372,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
         icon: Badge(
           isLabelVisible: _cartCount != null && _cartCount! > 0,
           label: Text((_cartCount ?? 0).toString()),
-          child: const Icon(Icons.shopping_cart_outlined, color: green),
+          child: const _GivingHandsIcon(color: green),
         ),
       ), if (page == 0) IconButton(
         tooltip: 'الإشعارات',
@@ -2385,7 +2390,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
         subtitle: const Text('تُحدّث تلقائيًا من لوحة إدارة الموقع'),
         onTap: () { Navigator.pop(context); go(0); },
       ),
-      if (defaultTargetPlatform != TargetPlatform.iOS) ListTile(leading: const Icon(Icons.shopping_cart_outlined, color: green),
+      if (defaultTargetPlatform != TargetPlatform.iOS) ListTile(leading: const _GivingHandsIcon(color: green),
         title: const Text('سلة الكفالات والتبرعات'),
         onTap: () { Navigator.pop(context); _openCart(); }),
       ListTile(
@@ -2498,7 +2503,6 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
       )),
     ])))),
-    if (defaultTargetPlatform != TargetPlatform.iOS)
       Padding(
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 2),
         child: SizedBox(
@@ -2580,6 +2584,144 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
           const SizedBox(height: 9),
           Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
         ])));
+
+  final Map<String, Map<String, dynamic>> _previewSponsors = {};
+  final Map<String, int> _previewMonths = {};
+  final Map<String, int> _previewAmountUnits = {};
+
+  void _openSponsorPreview(Map<String, dynamic> product) {
+    final id = (product['id'] ?? '').toString();
+    if (id.isEmpty) return;
+    _previewSponsors[id] = product;
+    _previewMonths.putIfAbsent(id, () => 1);
+    _previewAmountUnits.putIfAbsent(id, () => 1);
+    String provider = 'Visa';
+    showDialog<void>(context: context, builder: (dialogContext) =>
+      StatefulBuilder(builder: (context, refresh) => AlertDialog(
+        title: const Text('مراجعة الكفالات'),
+        content: SingleChildScrollView(child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final key in _previewSponsors.keys.toList()) ...[
+              Text((_previewSponsors[key]!['name'] ?? '').toString()),
+              Text('السعر المنشور: ${_plainText((_previewSponsors[key]!['price'] ?? '').toString())}'),
+              const Text('مبلغ الكفالة الشهرية — مضاعفات السعر الأساسي'),
+              Row(children: [
+                IconButton(onPressed: _previewAmountUnits[key]! > 1 ? () => refresh(() => _previewAmountUnits[key] = _previewAmountUnits[key]! - 1) : null, icon: const Icon(Icons.remove)),
+                Expanded(child: Text('${_previewAmountUnits[key]} × السعر الأساسي', textAlign: TextAlign.center)),
+                IconButton(onPressed: _previewAmountUnits[key]! < 100 ? () => refresh(() => _previewAmountUnits[key] = _previewAmountUnits[key]! + 1) : null, icon: const Icon(Icons.add)),
+              ]),
+              const Text('مدة الكفالة'),
+              Row(children: [
+                IconButton(onPressed: _previewMonths[key]! > 1
+                  ? () => refresh(() => _previewMonths[key] = _previewMonths[key]! - 1) : null,
+                  icon: const Icon(Icons.remove)),
+                Expanded(child: Text('${_previewMonths[key]} شهر', textAlign: TextAlign.center)),
+                IconButton(onPressed: _previewMonths[key]! < 120
+                  ? () => refresh(() => _previewMonths[key] = _previewMonths[key]! + 1) : null,
+                  icon: const Icon(Icons.add)),
+                IconButton(onPressed: () => refresh(() {
+                  _previewSponsors.remove(key); _previewMonths.remove(key); _previewAmountUnits.remove(key);
+                }), icon: const Icon(Icons.delete_outline)),
+              ]),
+            ],
+            const Text('يُعتمد الإجمالي والعملة من الموقع بعد تجهيز الربط. هذه معاينة فقط.'),
+            const Text('اختر وسيلة الدفع — معاينة فقط'),
+            for (final method in ['Visa', 'Mastercard', 'QiCard', 'ZainCash', 'PayPal', 'Google Pay', 'Apple Pay'])
+              RadioListTile<String>(value: method, groupValue: provider,
+                title: Text(method),
+                secondary: Image.asset('assets/${method.toLowerCase().replaceAll(' ', '_')}.png', width: 64, height: 40, fit: BoxFit.contain),
+                subtitle: Text(method == 'ZainCash' ? 'قريبًا' : (method == 'Apple Pay' && defaultTargetPlatform != TargetPlatform.iOS) || (method == 'Google Pay' && defaultTargetPlatform != TargetPlatform.android) ? 'غير متاح على هذا الجهاز' : 'الدفع غير مفعل'),
+                onChanged: method == 'ZainCash' || (method == 'Apple Pay' && defaultTargetPlatform != TargetPlatform.iOS) || (method == 'Google Pay' && defaultTargetPlatform != TargetPlatform.android) ? null : (v) { if (v != null) refresh(() => provider = v); }),
+          ],
+        )),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('إضافة يتيم آخر / العودة')),
+          FilledButton(onPressed: _previewSponsors.isEmpty ? null : () async {
+            final approved = await showDialog<bool>(context: dialogContext, builder: (review) => AlertDialog(
+              title: const Text('مراجعة الكفالة'),
+              content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text('عدد الأيتام: ${_previewSponsors.length}'),
+                for (final key in _previewSponsors.keys)
+                  Text('${_previewSponsors[key]!['name']} — ${_previewMonths[key]} شهر — ${_previewAmountUnits[key]} × السعر الأساسي'),
+                const Divider(),
+                Text('وسيلة الدفع: $provider'),
+                const Text('الإجمالي والرسوم: بانتظار احتساب الموقع'),
+                const Text('معاينة فقط — لا خصم مالي'),
+              ])),
+              actions: [
+                TextButton(onPressed: () => Navigator.of(review).pop(false), child: const Text('تعديل الطلب')),
+                FilledButton(onPressed: () => Navigator.of(review).pop(true), child: const Text('تأكيد ومتابعة الدفع')),
+              ],
+            ));
+            if (approved != true || !dialogContext.mounted || !mounted) return;
+            Navigator.of(dialogContext).pop();
+            showDialog<void>(context: this.context, builder: (ctx) => AlertDialog(
+              title: Text(provider),
+              content: SingleChildScrollView(child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text('معاينة فقط — لا تدخل معلومات مالية حقيقية'),
+                  for (final key in _previewSponsors.keys)
+                    Text('${_previewSponsors[key]!['name']} — ${_previewMonths[key]} شهر — ${_previewAmountUnits[key]} × السعر الأساسي'),
+                  const SizedBox(height: 12),
+                  if (provider == 'Visa' || provider == 'Mastercard' || provider == 'QiCard') ...[
+                    const Icon(Icons.credit_card, size: 48),
+                    const Text('اختر بيانات الاختبار فقط؛ لا يمكن إدخال بطاقة حقيقية.'),
+                    DropdownButtonFormField<String>(
+                      decoration: const InputDecoration(labelText: 'اسم صاحب البطاقة التجريبية'),
+                      items: const [DropdownMenuItem(value: 'TEST CARD HOLDER', child: Text('TEST CARD HOLDER'))],
+                      onChanged: (_) {},
+                    ),
+                    DropdownButtonFormField<String>(
+                      decoration: const InputDecoration(labelText: 'رقم بطاقة الاختبار'),
+                      items: const [DropdownMenuItem(value: '4242', child: Text('4242 4242 4242 4242'))],
+                      onChanged: (_) {},
+                    ),
+                    DropdownButtonFormField<String>(
+                      decoration: const InputDecoration(labelText: 'تاريخ الانتهاء التجريبي'),
+                      items: const [DropdownMenuItem(value: '12/29', child: Text('12/29'))],
+                      onChanged: (_) {},
+                    ),
+                    DropdownButtonFormField<String>(
+                      decoration: const InputDecoration(labelText: 'رمز الأمان التجريبي'),
+                      items: const [DropdownMenuItem(value: '123', child: Text('123'))],
+                      onChanged: (_) {},
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton(onPressed: () => showDialog<void>(
+                      context: ctx,
+                      builder: (testContext) => AlertDialog(
+                        title: const Text('نتيجة الدفع التجريبي'),
+                        content: const Text('هذه محاكاة فقط. لم يتم إرسال بيانات أو خصم مبلغ أو تسجيل كفالة مدفوعة.'),
+                        actions: [TextButton(onPressed: () => Navigator.of(testContext).pop(), child: const Text('حسناً'))],
+                      ),
+                    ), style: FilledButton.styleFrom(backgroundColor: const Color(0xFF075C39), foregroundColor: Colors.white), child: const Text('محاكاة تأكيد الدفع')),
+                  ] else if (provider == 'ZainCash') ...[
+                    const Text('رقم المحفظة: +964 7XX XXX XXXX'),
+                    const Text('التأكيد عبر بوابة زين كاش الرسمية'),
+                  FilledButton(style: FilledButton.styleFrom(backgroundColor: const Color(0xFF075C39), foregroundColor: const Color(0xFFFFFFFF)), onPressed: () => showDialog<void>(context: ctx, builder: (d) => AlertDialog(title: const Text('نتيجة الدفع التجريبي'), content: const Text('اكتملت المعاينة فقط. لم يتم خصم مبلغ أو إصدار إيصال أو تسجيل طلب مدفوع.'), actions: [TextButton(onPressed: () => Navigator.of(d).pop(), child: const Text('إغلاق'))])), child: Text('المتابعة إلى ZainCash')),
+                  ] else if (provider == 'PayPal') ...[
+                    const Text('تسجيل الدخول وتأكيد الدفع عبر PayPal'),
+                  FilledButton(style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFFC439), foregroundColor: const Color(0xFF003087)), onPressed: () => showDialog<void>(context: ctx, builder: (d) => AlertDialog(title: const Text('نتيجة الدفع التجريبي'), content: const Text('اكتملت المعاينة فقط. لم يتم خصم مبلغ أو إصدار إيصال أو تسجيل طلب مدفوع.'), actions: [TextButton(onPressed: () => Navigator.of(d).pop(), child: const Text('إغلاق'))])), child: Text('Pay with PayPal')),
+                  ] else ...[
+                    const Icon(Icons.account_balance_wallet_outlined, size: 48),
+                    const Text('البطاقة المحفوظة: •••• 4242'),
+                    const Text('تأكيد الدفع عبر الجهاز'),
+                  FilledButton(style: FilledButton.styleFrom(backgroundColor: const Color(0xFF111111), foregroundColor: const Color(0xFFFFFFFF)), onPressed: () => showDialog<void>(context: ctx, builder: (d) => AlertDialog(title: const Text('نتيجة الدفع التجريبي'), content: const Text('اكتملت المعاينة فقط. لم يتم خصم مبلغ أو إصدار إيصال أو تسجيل طلب مدفوع.'), actions: [TextButton(onPressed: () => Navigator.of(d).pop(), child: const Text('إغلاق'))])), child: Text(provider == 'Apple Pay' ? 'Pay with Apple Pay' : 'Pay with G Pay')),
+                  ],
+                  const Text('الدفع غير مفعل. لم يتم خصم أي مبلغ.'),
+                ],
+              )),
+              actions: [TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('إغلاق'))],
+            ));
+          }, child: const Text('معاينة الدفع')),
+        ],
+      )));
+  }
 
   Widget _sponsorshipProducts() {
     final categories = wpCategories.where((c) =>
@@ -2891,20 +3033,13 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
     ));
   }
 
-  Widget _accountPage() => Column(children: [
-    Expanded(child: CharityAccountPage(cartCount: _cartCount, onOpenCart: _openCart)),
-    SafeArea(top: false, child: Padding(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
-      child: SizedBox(width: double.infinity, child: FilledButton.icon(
-        onPressed: _openAppSettings,
-        icon: const Icon(Icons.settings_outlined),
-        label: const Padding(
-          padding: EdgeInsets.symmetric(vertical: 12),
-          child: Text('الإعدادات  Settings', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-        ),
-      )),
-    )),
-  ]);
+  // Let the account/registration form use its full scrollable height.
+  // Settings remain available from the side menu; the old fixed bottom
+  // button obscured "إرسال رمز التأكيد" on smaller Android/iPhone screens.
+  Widget _accountPage() => CharityAccountPage(
+    cartCount: _cartCount,
+    onOpenCart: _openCart,
+  );
 
   Widget _section() {
     final descriptions = [
@@ -2944,6 +3079,12 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
         _feature(Icons.photo_library, 'الصور والفيديوهات'),
       ] else if (page == 3) ...[
         if (defaultTargetPlatform == TargetPlatform.iOS) ...[
+          FilledButton.icon(
+            onPressed: _openQuickDonation,
+            icon: const Icon(Icons.volunteer_activism_outlined),
+            label: const Text('تبرع الآن — معاينة التبرع'),
+          ),
+          const SizedBox(height: 16),
           const _IosDonationInformation(),
         ] else ...[
           FilledButton.icon(
@@ -3041,4 +3182,45 @@ class _CategoryAddFieldState extends State<_CategoryAddField> {
       label: const Text('إضافة'),
     ),
   ]);
+}
+
+class _GivingHandsIcon extends StatelessWidget {
+  final Color color;
+  const _GivingHandsIcon({required this.color});
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 28, height: 28,
+    child: CustomPaint(painter: _GivingHandsPainter(color)),
+  );
+}
+
+class _GivingHandsPainter extends CustomPainter {
+  final Color color;
+  const _GivingHandsPainter(this.color);
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 100, size.height / 100);
+    final p = Paint()..color = color..style = PaintingStyle.fill;
+    final heart = Path()..moveTo(50, 57)
+      ..cubicTo(38, 47, 25, 37, 27, 26)
+      ..cubicTo(29, 12, 44, 12, 50, 23)
+      ..cubicTo(56, 12, 71, 12, 73, 26)
+      ..cubicTo(75, 37, 62, 47, 50, 57)..close();
+    canvas.drawPath(heart, p);
+    final hand = Path()..moveTo(42, 91)..lineTo(20, 73)
+      ..quadraticBezierTo(13, 67, 10, 54)..lineTo(5, 32)
+      ..quadraticBezierTo(4, 25, 10, 26)
+      ..quadraticBezierTo(15, 26, 17, 33)..lineTo(25, 55)
+      ..quadraticBezierTo(29, 49, 35, 55)..lineTo(46, 67)
+      ..quadraticBezierTo(49, 73, 47, 91)..close();
+    canvas.drawPath(hand, p);
+    canvas.translate(100, 0);
+    canvas.scale(-1, 1);
+    canvas.drawPath(hand, p);
+    canvas.restore();
+  }
+  @override
+  bool shouldRepaint(covariant _GivingHandsPainter oldDelegate) =>
+      oldDelegate.color != color;
 }
