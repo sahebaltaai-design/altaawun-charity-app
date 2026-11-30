@@ -315,7 +315,7 @@ class _AltaawunQuickDonationState extends State<AltaawunQuickDonation> {
                 border: OutlineInputBorder())),
             if (!_checkoutReady) const Padding(
               padding: EdgeInsets.only(bottom: 12),
-              child: Text('يمكن معاينة خيارات التبرع. إتمام الدفع غير مفعل حتى تربط الجمعية بوابة دفع حقيقية ويكون متجر WooCommerce بالدينار العراقي.',
+              child: Text('يمكن معاينة خيارات التبرع. إتمام الدفع غير متاح حاليًا. يعتمد تفعيله على إعدادات بوابات الدفع في موقع الجمعية.',
                 style: TextStyle(color: Colors.brown))),
             FilledButton.icon(
               style: FilledButton.styleFrom(backgroundColor: _green,
