@@ -396,7 +396,7 @@ class _AltaawunQuickDonationState extends State<AltaawunQuickDonation> {
                 value: entry.key, groupValue: _payment,
                 title: Text(entry.value),
                 subtitle: Text(_unsupportedWallet(entry.key) ? 'غير متاح على هذا الجهاز' : entry.key == 'preview_zaincash' ? 'قريبًا' : entry.key == 'preview_qicard' ? 'حسب قبول البطاقة عبر PayPal' : 'معاينة فقط — الدفع غير متاح'),
-                secondary: Icon(entry.key.contains('zain') || entry.key.contains('pay') || entry.key.contains('google') || entry.key.contains('apple') ? Icons.account_balance_wallet_outlined : Icons.credit_card),
+                secondary: Image.asset('assets/${entry.key.replaceFirst('preview_', '')}.png', width: 76, height: 44, fit: BoxFit.contain, errorBuilder: (context, error, stack) => const Icon(Icons.credit_card)),
                 onChanged: entry.key == 'preview_zaincash' || _unsupportedWallet(entry.key) ? null : (value) => setState(() => _payment = value),
               ),
             const SizedBox(height: 12),
