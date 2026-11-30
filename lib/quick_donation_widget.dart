@@ -107,11 +107,8 @@ class _AltaawunQuickDonationState extends State<AltaawunQuickDonation> {
           if (id.isNotEmpty && name.isNotEmpty) methods[id] = name;
         }
       }
-      if (defaultTargetPlatform == TargetPlatform.android) {
-        methods.remove('apple_pay');
-      } else if (defaultTargetPlatform == TargetPlatform.iOS) {
-        methods.remove('google_pay');
-      }
+      methods.putIfAbsent('apple_pay', () => 'Apple Pay');
+      methods.putIfAbsent('google_pay', () => 'Google Pay');
       methods.putIfAbsent('preview_qicard', () => 'QiCard — كي كارد');
       methods.putIfAbsent('preview_zaincash', () => 'ZainCash — زين كاش');
       final usdRate = raw['usd_to_iqd_rate'] is num
@@ -169,7 +166,12 @@ class _AltaawunQuickDonationState extends State<AltaawunQuickDonation> {
     });
   }
 
+  bool _unsupportedWallet(String? id) =>
+      (id == 'apple_pay' && defaultTargetPlatform != TargetPlatform.iOS) ||
+      (id == 'google_pay' && defaultTargetPlatform != TargetPlatform.android);
+
   Future<void> _prepare() async {
+    if (_unsupportedWallet(_payment)) return;
     if (_sending || !_enabled) return;
     final amount = int.tryParse(_amount.text.trim());
     if (amount == null || amount <= 0 || _category == null || _payment == null) {
@@ -393,9 +395,9 @@ class _AltaawunQuickDonationState extends State<AltaawunQuickDonation> {
               RadioListTile<String>(
                 value: entry.key, groupValue: _payment,
                 title: Text(entry.value),
-                subtitle: Text(entry.key == 'preview_zaincash' ? 'قريبًا' : entry.key == 'preview_qicard' ? 'حسب قبول البطاقة عبر PayPal' : 'معاينة فقط — الدفع غير متاح'),
+                subtitle: Text(_unsupportedWallet(entry.key) ? 'غير متاح على هذا الجهاز' : entry.key == 'preview_zaincash' ? 'قريبًا' : entry.key == 'preview_qicard' ? 'حسب قبول البطاقة عبر PayPal' : 'معاينة فقط — الدفع غير متاح'),
                 secondary: Icon(entry.key.contains('zain') || entry.key.contains('pay') || entry.key.contains('google') || entry.key.contains('apple') ? Icons.account_balance_wallet_outlined : Icons.credit_card),
-                onChanged: entry.key == 'preview_zaincash' ? null : (value) => setState(() => _payment = value),
+                onChanged: entry.key == 'preview_zaincash' || _unsupportedWallet(entry.key) ? null : (value) => setState(() => _payment = value),
               ),
             const SizedBox(height: 12),
             TextField(controller: _notes, maxLines: 2, maxLength: 500,
