@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
@@ -106,12 +107,13 @@ class _AltaawunQuickDonationState extends State<AltaawunQuickDonation> {
           if (id.isNotEmpty && name.isNotEmpty) methods[id] = name;
         }
       }
-      methods.putIfAbsent('preview_card', () => 'Visa / Mastercard');
-      methods.putIfAbsent('preview_paypal', () => 'PayPal');
-      methods.putIfAbsent('preview_google', () => 'Google Pay');
-      methods.putIfAbsent('preview_apple', () => 'Apple Pay');
-      methods.putIfAbsent('preview_zaincash', () => 'ZainCash — زين كاش');
+      if (defaultTargetPlatform == TargetPlatform.android) {
+        methods.remove('apple_pay');
+      } else if (defaultTargetPlatform == TargetPlatform.iOS) {
+        methods.remove('google_pay');
+      }
       methods.putIfAbsent('preview_qicard', () => 'QiCard — كي كارد');
+      methods.putIfAbsent('preview_zaincash', () => 'ZainCash — زين كاش');
       final usdRate = raw['usd_to_iqd_rate'] is num
           ? (raw['usd_to_iqd_rate'] as num).toDouble() : 0.0;
       final usdAvailable = raw['usd_available'] == true && usdRate > 0;
@@ -391,9 +393,9 @@ class _AltaawunQuickDonationState extends State<AltaawunQuickDonation> {
               RadioListTile<String>(
                 value: entry.key, groupValue: _payment,
                 title: Text(entry.value),
-                subtitle: const Text('معاينة فقط — الدفع غير متاح'),
+                subtitle: Text(entry.key == 'preview_zaincash' ? 'قريبًا' : entry.key == 'preview_qicard' ? 'حسب قبول البطاقة عبر PayPal' : 'معاينة فقط — الدفع غير متاح'),
                 secondary: Icon(entry.key.contains('zain') || entry.key.contains('pay') || entry.key.contains('google') || entry.key.contains('apple') ? Icons.account_balance_wallet_outlined : Icons.credit_card),
-                onChanged: (value) => setState(() => _payment = value),
+                onChanged: entry.key == 'preview_zaincash' ? null : (value) => setState(() => _payment = value),
               ),
             const SizedBox(height: 12),
             TextField(controller: _notes, maxLines: 2, maxLength: 500,
