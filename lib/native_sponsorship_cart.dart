@@ -175,8 +175,13 @@ class _NativeSponsorshipCartState extends State<NativeSponsorshipCart> {
           const Text('سلة الحساب المحفوظة على الخادم — معاينة للقراءة فقط'),
           Text('عدد المساهمات: ${accountRows!.length}'),
           for (final row in accountRows!) if (row is Map)
-            ListTile(title: Text('المنتج: ${row['product_id']}'),
-              subtitle: Text('الكمية: ${row['quantity']}')),
+            Card(child: ListTile(
+              title: Text((row['name'] ?? '').toString().isEmpty
+                ? 'المنتج: ${row['product_id']}' : row['name'].toString()),
+              subtitle: Text('الكمية: ${row['quantity']}\n'
+                'سعر الوحدة: ${row['unit_price'] ?? 'غير متاح'} ${row['currency'] ?? ''}\n'
+                '${row['available'] == true ? 'متوفر' : 'يحتاج إلى التحقق من التوفر'}'),
+            )),
         ])
         : ListView(padding: const EdgeInsets.all(16), children: [
           const Text('المساهمات المحفوظة على الجهاز — لم يتم الدفع'),
