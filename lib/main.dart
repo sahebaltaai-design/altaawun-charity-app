@@ -1,3 +1,4 @@
+import 'native_sponsorship_cart.dart';
 import 'app_update_service.dart';
 import 'splash_remote_config.dart';
 import 'quick_donation_widget.dart';
@@ -2225,6 +2226,12 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
     ));
   }
 
+  void _openLocalCartPreview() {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => const NativeSponsorshipCart(),
+    ));
+  }
+
   void _openCart() {
     if (defaultTargetPlatform == TargetPlatform.iOS) return;
     setState(() { checkoutUrl = 'https://www.aytamaliraq.com/cart/'; _cartRefreshKey++; });
@@ -2415,6 +2422,11 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
       Container(width: double.infinity, padding: const EdgeInsets.all(24), color: green,
         child: const Column(children: [_Emblem(size: 76), SizedBox(height: 12),
           Text('جمعية التعاون الخيرية', style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold))])),
+      if (kDebugMode) ListTile(
+        leading: const Icon(Icons.volunteer_activism_outlined, color: green),
+        title: const Text('معاينة سلة التكافل المحلية'),
+        onTap: () { Navigator.pop(context); _openLocalCartPreview(); },
+      ),
       ListTile(
         leading: const Icon(Icons.refresh, color: green),
         title: const Text('تصنيفات التطبيق'),
