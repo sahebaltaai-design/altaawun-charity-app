@@ -1,5 +1,5 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'native_account_cart_api.dart';
 import 'cart_reconciliation.dart';
 import 'native_cart_api.dart';
 import 'dart:convert';
@@ -35,10 +35,6 @@ Future<void> saveLocalSponsorship(LocalSponsorship item) async {
   if (item.productId <= 0 || item.monthlyCents < 0 || item.months < 1 || item.months > 120) {
     throw ArgumentError('Invalid sponsorship');
   }
-  final account = await const FlutterSecureStorage().read(key: 'altaawun_token');
-  if (account != null && account.isNotEmpty) {
-    throw StateError('Guest preview unavailable while signed in');
-  }
   final prefs = await SharedPreferences.getInstance();
   const key = 'altaawun_local_sponsorship_intentions_v1';
   final raw = prefs.getString(key);
@@ -66,6 +62,7 @@ class _NativeSponsorshipCartState extends State<NativeSponsorshipCart> {
   static const storageKey = 'altaawun_local_sponsorship_intentions_v1';
   static const durations = [1, 3, 6, 12];
   List<LocalSponsorship> items = [];
+  List<dynamic>? accountRows;
   bool loading = true;
   bool saving = false;
   String? error;
@@ -131,6 +128,12 @@ class _NativeSponsorshipCartState extends State<NativeSponsorshipCart> {
   }
   Future<void> _load() async {
     try {
+      final token = await const FlutterSecureStorage().read(key: 'altaawun_token');
+      if (token != null && token.isNotEmpty) {
+        final cart = await NativeAccountCartApi().readCart();
+        if (mounted) setState(() { accountRows = cart['items'] as List; loading = false; });
+        return;
+      }
       await requireGuestPreview();
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(storageKey);
@@ -168,6 +171,13 @@ class _NativeSponsorshipCartState extends State<NativeSponsorshipCart> {
       appBar: AppBar(title: Text('بيت التكافل (${items.length})')),
       body: loading ? const Center(child: CircularProgressIndicator())
         : error != null ? Center(child: Text(error!))
+        : accountRows != null ? ListView(padding: const EdgeInsets.all(16), children: [
+          const Text('سلة الحساب المحفوظة على الخادم — معاينة للقراءة فقط'),
+          Text('عدد المساهمات: ${accountRows!.length}'),
+          for (final row in accountRows!) if (row is Map)
+            ListTile(title: Text('المنتج: ${row['product_id']}'),
+              subtitle: Text('الكمية: ${row['quantity']}')),
+        ])
         : ListView(padding: const EdgeInsets.all(16), children: [
           const Text('المساهمات المحفوظة على الجهاز — لم يتم الدفع'),
           if (items.isEmpty) const Padding(padding: EdgeInsets.all(24),
