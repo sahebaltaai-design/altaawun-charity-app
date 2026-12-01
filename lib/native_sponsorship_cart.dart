@@ -1,3 +1,4 @@
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'cart_reconciliation.dart';
 import 'native_cart_api.dart';
 import 'dart:convert';
@@ -20,8 +21,16 @@ class LocalSponsorship {
           j['monthlyCents'] as int, j['months'] as int);
 }
 
+Future<void> requireGuestPreview() async {
+  final token = await const FlutterSecureStorage().read(key: 'altaawun_token');
+  if (token != null && token.isNotEmpty) {
+    throw StateError('Account cart not linked');
+  }
+}
+
 /// Persists a sponsorship intention without creating a server order.
 Future<void> saveLocalSponsorship(LocalSponsorship item) async {
+  await requireGuestPreview();
   if (item.productId <= 0 || item.monthlyCents < 0 || item.months < 1 || item.months > 120) {
     throw ArgumentError('Invalid sponsorship');
   }
@@ -117,6 +126,7 @@ class _NativeSponsorshipCartState extends State<NativeSponsorshipCart> {
   }
   Future<void> _load() async {
     try {
+      await requireGuestPreview();
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(storageKey);
       final decoded = raw == null ? <dynamic>[] : jsonDecode(raw) as List;
@@ -125,13 +135,14 @@ class _NativeSponsorshipCartState extends State<NativeSponsorshipCart> {
       if (!mounted) return;
       setState(() { items = loaded; loading = false; });
     } catch (_) {
-      if (mounted) setState(() { loading = false; error = 'تعذر قراءة السلة المحفوظة'; });
+      if (mounted) setState(() { loading = false; error = 'السلة التجريبية متاحة للضيف فقط، أو تعذر قراءة البيانات المحفوظة'; });
     }
   }
   Future<void> _save(List<LocalSponsorship> next) async {
     if (saving || error != null) return;
     setState(() => saving = true);
     try {
+      await requireGuestPreview();
       final prefs = await SharedPreferences.getInstance();
       if (!await prefs.setString(storageKey, jsonEncode(next.map((e) => e.toJson()).toList()))) {
         throw StateError('Local save failed');
