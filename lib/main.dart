@@ -2442,7 +2442,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
           label: Text((_cartCount ?? 0).toString()),
           child: const Icon(Icons.volunteer_activism_outlined, color: green),
         ),
-      ), if (page == 0) IconButton(
+      ), IconButton(
         tooltip: 'الإشعارات',
         onPressed: _showInbox,
         icon: _inboxIcon(),
