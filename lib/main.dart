@@ -1722,7 +1722,9 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
             if (choice == null || !mounted) return;
             months = choice;
           }
-          if (kDebugMode && isSponsorship && productId != null && productId > 0 && productType == 'simple') {
+          final previewToken = kDebugMode && isSponsorship ? await const FlutterSecureStorage().read(key: 'altaawun_token') : null;
+          if (!mounted) return;
+          if (kDebugMode && (previewToken == null || previewToken.isEmpty) && isSponsorship && productId != null && productId > 0 && productType == 'simple') {
             final rawPrice = _plainText(price).trim();
             final match = RegExp(r'^\s*\$\s*(\d+(?:\.\d{1,2})?)\s*$').firstMatch(rawPrice);
             final amount = match == null ? null : double.tryParse(match.group(1)!);
