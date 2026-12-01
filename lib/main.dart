@@ -504,7 +504,7 @@ class _CheckoutContentState extends State<_CheckoutContent> {
     var style = document.createElement('style');
     style.id = 'altaawun-app-checkout-style';
     style.textContent = [
-      'header.site-header, #masthead, .site-header, .elementor-location-header,',
+      'header.site-header, #masthead, .site-header, .elementor-location-header, #header, .header-main, .main-header, .ast-primary-header-bar, .main-navigation,',
       'footer, footer.site-footer, #colophon, .site-footer, .elementor-location-footer,',
       '#footer, .footer, .footer-area, .footer-main, .footer-bottom, .site-footer-wrap,',
       '.elementor-widget-social-icons, .social-icons, .footer-social,',
@@ -512,7 +512,9 @@ class _CheckoutContentState extends State<_CheckoutContent> {
       '.sidebar, #secondary, .widget-area, .related.products, .up-sells,',
       '.woocommerce-breadcrumb, .scroll-to-top, .back-to-top {display:none!important;}',
       'body {overflow-x:hidden!important;}',
-      '.site-content, .content-area, main, .woocommerce {max-width:100%!important;}'
+      '.site-content, .content-area, main, .woocommerce {max-width:100%!important;}',
+      '.altaawun-final-note, .altaawun-fx-info, .altaawun-official-fx {font-size:14px!important;line-height:1.5!important;overflow-wrap:anywhere;}',
+      '.altaawun-final-note *, .altaawun-fx-info *, .altaawun-official-fx * {font-size:inherit!important;}'
     ].join(' ');
     document.head.appendChild(style);
   })();''';
@@ -2390,7 +2392,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
                         icon: Badge(
                           isLabelVisible: _cartCount != null && _cartCount! > 0,
                           label: Text((_cartCount ?? 0).toString()),
-                          child: const Icon(Icons.shopping_cart_outlined,
+                          child: const Icon(Icons.volunteer_activism_outlined,
                             color: Color(0xFF075C39)),
                         ),
                       ),
@@ -2430,7 +2432,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
         icon: Badge(
           isLabelVisible: _cartCount != null && _cartCount! > 0,
           label: Text((_cartCount ?? 0).toString()),
-          child: const Icon(Icons.shopping_cart_outlined, color: green),
+          child: const Icon(Icons.volunteer_activism_outlined, color: green),
         ),
       ), if (page == 0) IconButton(
         tooltip: 'الإشعارات',
@@ -2448,7 +2450,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
         subtitle: const Text('تُحدّث تلقائيًا من لوحة إدارة الموقع'),
         onTap: () { Navigator.pop(context); go(0); },
       ),
-      if (defaultTargetPlatform != TargetPlatform.iOS) ListTile(leading: const Icon(Icons.shopping_cart_outlined, color: green),
+      if (defaultTargetPlatform != TargetPlatform.iOS) ListTile(leading: const Icon(Icons.volunteer_activism_outlined, color: green),
         title: const Text('سلة الكفالات والتبرعات'),
         onTap: () { Navigator.pop(context); _openCart(); }),
       ListTile(
