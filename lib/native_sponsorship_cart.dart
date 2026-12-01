@@ -1,3 +1,4 @@
+import 'cart_reconciliation.dart';
 import 'native_cart_api.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -67,11 +68,11 @@ class _NativeSponsorshipCartState extends State<NativeSponsorshipCart> {
       var missing = 0;
       var conflicts = 0;
       for (final item in items) {
-        final found = rows.where((row) => row is Map && row['id'] == item.productId).toList();
-        if (found.isEmpty) {
-          missing++;
-        } else if (found.length == 1 && (found.first as Map)['quantity'] == item.months) {
+        final match = classifySponsorship(item.productId, item.months, rows);
+        if (match == CartMatch.matching) {
           matching++;
+        } else if (match == CartMatch.missing) {
+          missing++;
         } else {
           conflicts++;
         }
