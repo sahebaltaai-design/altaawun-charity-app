@@ -1,3 +1,4 @@
+import 'offline_public_image.dart';
 import 'native_sponsorship_cart.dart';
 import 'app_update_service.dart';
 import 'splash_remote_config.dart';
@@ -1685,7 +1686,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
       TextButton.icon(onPressed: () => setState(() => selectedItem = null),
         icon: const Icon(Icons.arrow_forward), label: Text(page == 4 && wpSelectedCategory == null ? 'العودة إلى الأخبار' : 'العودة إلى التصنيف')),
       if (image.isNotEmpty) ClipRRect(borderRadius: BorderRadius.circular(14),
-        child: Image.network(image, height: 240, fit: BoxFit.contain,
+        child: OfflinePublicImage(image, height: 240, fit: BoxFit.contain,
           errorBuilder: (_, __, ___) => const Icon(Icons.image_not_supported, size: 60))),
       const SizedBox(height: 12),
       if (!isProduct) const Padding(padding: EdgeInsets.only(bottom: 10),
@@ -2729,7 +2730,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
                     const SizedBox(width: 12),
                     ClipRRect(borderRadius: BorderRadius.circular(9),
                       child: (product['image'] ?? '').toString().isNotEmpty
-                        ? Image.network((product['image'] ?? '').toString(), width: 100, height: 112,
+                        ? OfflinePublicImage((product['image'] ?? '').toString(), width: 100, height: 112,
                             fit: BoxFit.cover, errorBuilder: (_, __, ___) =>
                               const SizedBox(width: 100, child: Icon(Icons.person_outline)))
                         : const SizedBox(width: 100, height: 112,
@@ -2850,7 +2851,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
                 const SizedBox(width: 12),
                 ClipRRect(borderRadius: BorderRadius.circular(10), child:
                   _postImage(post).isNotEmpty
-                    ? Image.network(_postImage(post), width: 92, height: 86, fit: BoxFit.cover,
+                    ? OfflinePublicImage(_postImage(post), width: 92, height: 86, fit: BoxFit.cover,
                         errorBuilder: (_, __, ___) => const SizedBox(width: 92, height: 86,
                           child: Icon(Icons.article_outlined, color: green)))
                     : const SizedBox(width: 92, height: 86,
@@ -4123,7 +4124,7 @@ class _CategoryAddFieldState extends State<_CategoryAddField> {
                     const SizedBox(width: 12),
                     ClipRRect(borderRadius: BorderRadius.circular(9),
                       child: (product['image'] ?? '').toString().isNotEmpty
-                        ? Image.network((product['image'] ?? '').toString(), width: 100, height: 112,
+                        ? OfflinePublicImage((product['image'] ?? '').toString(), width: 100, height: 112,
                             fit: BoxFit.cover, errorBuilder: (_, __, ___) =>
                               const SizedBox(width: 100, child: Icon(Icons.person_outline)))
                         : const SizedBox(width: 100, height: 112,
@@ -4244,7 +4245,7 @@ class _CategoryAddFieldState extends State<_CategoryAddField> {
                 const SizedBox(width: 12),
                 ClipRRect(borderRadius: BorderRadius.circular(10), child:
                   _postImage(post).isNotEmpty
-                    ? Image.network(_postImage(post), width: 92, height: 86, fit: BoxFit.cover,
+                    ? OfflinePublicImage(_postImage(post), width: 92, height: 86, fit: BoxFit.cover,
                         errorBuilder: (_, __, ___) => const SizedBox(width: 92, height: 86,
                           child: Icon(Icons.article_outlined, color: green)))
                     : const SizedBox(width: 92, height: 86,
