@@ -1689,17 +1689,29 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
         if (isDonation && defaultTargetPlatform != TargetPlatform.iOS) setState(() => checkoutUrl = url);
       })),
       if (isProduct && defaultTargetPlatform != TargetPlatform.iOS) FilledButton.icon(
-        onPressed: valid ? () {
+        onPressed: valid ? () async {
           final productId = int.tryParse((item['id'] ?? '').toString());
           final productType = (item['type'] ?? 'simple').toString();
           // Simple sponsorships go directly to the cart, not to a full
           // WordPress product page containing unrelated links and products.
+          final isSponsorship = RegExp(r'يتيم|يتيمة|أيتام|ايتام|كفال|orphan|sponsor', caseSensitive: false).hasMatch('$title ${wpSelectedTitle ?? ""}');
+          int months = 1;
+          if (isSponsorship && productId != null && productId > 0 && productType == 'simple') {
+            final choice = await showDialog<int>(context: context, builder: (ctx) => SimpleDialog(
+              title: const Text('اختر مدة الكفالة'),
+              children: [for (final m in [1, 3, 6, 12]) SimpleDialogOption(
+                onPressed: () => Navigator.pop(ctx, m),
+                child: Text(m == 1 ? 'شهر واحد' : m == 12 ? 'سنة كاملة' : '$m أشهر'))],
+            ));
+            if (choice == null || !mounted) return;
+            months = choice;
+          }
           final target = productId != null && productId > 0 && productType == 'simple'
-              ? 'https://www.aytamaliraq.com/cart/?add-to-cart=$productId'
+              ? 'https://www.aytamaliraq.com/cart/?add-to-cart=$productId&quantity=$months'
               : link;
           setState(() => checkoutUrl = target);
         } : null,
-        icon: const Icon(Icons.shopping_cart_outlined), label: const Text('اختيار الكفالة وإضافتها للسلة')),
+        icon: const Icon(Icons.volunteer_activism_outlined), label: const Text('اختيار الكفالة وإضافتها للسلة')),
     ]);
   }
 
@@ -2351,7 +2363,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
                         icon: Badge(
                           isLabelVisible: _cartCount != null && _cartCount! > 0,
                           label: Text((_cartCount ?? 0).toString()),
-                          child: const Icon(Icons.shopping_cart_outlined,
+                          child: const Icon(Icons.volunteer_activism_outlined,
                             color: Color(0xFF075C39)),
                         ),
                       ),
@@ -2391,7 +2403,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
         icon: Badge(
           isLabelVisible: _cartCount != null && _cartCount! > 0,
           label: Text((_cartCount ?? 0).toString()),
-          child: const Icon(Icons.shopping_cart_outlined, color: green),
+          child: const Icon(Icons.volunteer_activism_outlined, color: green),
         ),
       ), if (page == 0) IconButton(
         tooltip: 'الإشعارات',
@@ -2409,7 +2421,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
         subtitle: const Text('تُحدّث تلقائيًا من لوحة إدارة الموقع'),
         onTap: () { Navigator.pop(context); go(0); },
       ),
-      if (defaultTargetPlatform != TargetPlatform.iOS) ListTile(leading: const Icon(Icons.shopping_cart_outlined, color: green),
+      if (defaultTargetPlatform != TargetPlatform.iOS) ListTile(leading: const Icon(Icons.volunteer_activism_outlined, color: green),
         title: const Text('سلة الكفالات والتبرعات'),
         onTap: () { Navigator.pop(context); _openCart(); }),
       ListTile(
