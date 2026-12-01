@@ -511,6 +511,7 @@ class _CheckoutContentState extends State<_CheckoutContent> {
       '.site-info, .footer-widgets, .ast-footer-wrap, .site-below-footer-wrap,',
       '.sidebar, #secondary, .widget-area, .related.products, .up-sells,',
       '.woocommerce-breadcrumb, .scroll-to-top, .back-to-top {display:none!important;}',
+      '.aa-solidarity-cart {display:none!important;}',
       'body {overflow-x:hidden!important;}',
       '.site-content, .content-area, main, .woocommerce {max-width:100%!important;}',
       '.altaawun-final-note, .altaawun-fx-info, .altaawun-official-fx {font-size:14px!important;line-height:1.5!important;overflow-wrap:anywhere;}',
