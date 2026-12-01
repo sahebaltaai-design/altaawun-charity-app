@@ -10,12 +10,20 @@ class NativeCartApi {
   Future<Map<String, dynamic>>? _pending;
   bool _mutating = false;
 
+  Future<void> _requireGuest() async {
+    final account = await _storage.read(key: 'altaawun_token');
+    if (account != null && account.isNotEmpty) {
+      throw StateError('Guest preview unavailable while signed in');
+    }
+  }
+
   Future<Map<String, dynamic>> fetchCart() {
     if (_mutating) throw StateError('Cart update in progress');
     return _pending ??= _fetch().whenComplete(() { _pending = null; });
   }
 
   Future<Map<String, dynamic>> _fetch() async {
+    await _requireGuest();
     final token = await _storage.read(key: _key);
     final response = await http.get(_uri, headers: {
       'Accept': 'application/json',
@@ -54,7 +62,8 @@ class NativeCartApi {
     if (body.containsKey('key') && (body['key'] as String).isEmpty) throw ArgumentError('Invalid item key');
     _mutating = true;
     try {
-      final token = await _storage.read(key: _key);
+      await _requireGuest();
+    final token = await _storage.read(key: _key);
       if (token == null || token.isEmpty) throw StateError('Fetch cart first');
       final response = await http.post(
         _uri.replace(path: '${_uri.path}/$action'),
