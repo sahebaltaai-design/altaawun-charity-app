@@ -1,4 +1,5 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'cart_reconciliation.dart';
 import 'native_cart_api.dart';
 import 'dart:convert';
@@ -33,6 +34,10 @@ Future<void> saveLocalSponsorship(LocalSponsorship item) async {
   await requireGuestPreview();
   if (item.productId <= 0 || item.monthlyCents < 0 || item.months < 1 || item.months > 120) {
     throw ArgumentError('Invalid sponsorship');
+  }
+  final account = await const FlutterSecureStorage().read(key: 'altaawun_token');
+  if (account != null && account.isNotEmpty) {
+    throw StateError('Guest preview unavailable while signed in');
   }
   final prefs = await SharedPreferences.getInstance();
   const key = 'altaawun_local_sponsorship_intentions_v1';
