@@ -504,15 +504,18 @@ class _CheckoutContentState extends State<_CheckoutContent> {
     var style = document.createElement('style');
     style.id = 'altaawun-app-checkout-style';
     style.textContent = [
-      'header.site-header, #masthead, .site-header, .elementor-location-header,',
+      'header.site-header, #masthead, .site-header, .elementor-location-header, #header, .header-main, .main-header, .ast-primary-header-bar, .main-navigation,',
       'footer, footer.site-footer, #colophon, .site-footer, .elementor-location-footer,',
       '#footer, .footer, .footer-area, .footer-main, .footer-bottom, .site-footer-wrap,',
       '.elementor-widget-social-icons, .social-icons, .footer-social,',
       '.site-info, .footer-widgets, .ast-footer-wrap, .site-below-footer-wrap,',
       '.sidebar, #secondary, .widget-area, .related.products, .up-sells,',
       '.woocommerce-breadcrumb, .scroll-to-top, .back-to-top {display:none!important;}',
+      '.aa-solidarity-cart {display:none!important;}',
       'body {overflow-x:hidden!important;}',
-      '.site-content, .content-area, main, .woocommerce {max-width:100%!important;}'
+      '.site-content, .content-area, main, .woocommerce {max-width:100%!important;}',
+      '.altaawun-final-note, .altaawun-fx-info, .altaawun-official-fx {font-size:14px!important;line-height:1.5!important;overflow-wrap:anywhere;}',
+      '.altaawun-final-note *, .altaawun-fx-info *, .altaawun-official-fx * {font-size:inherit!important;}'
     ].join(' ');
     document.head.appendChild(style);
   })();''';
@@ -1689,21 +1692,60 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
         if (isDonation && defaultTargetPlatform != TargetPlatform.iOS) setState(() => checkoutUrl = url);
       })),
       if (isProduct && defaultTargetPlatform != TargetPlatform.iOS) FilledButton.icon(
-        onPressed: valid ? () {
+        onPressed: valid ? () async {
           final productId = int.tryParse((item['id'] ?? '').toString());
           final productType = (item['type'] ?? 'simple').toString();
-          // Simple sponsorships go directly to the cart, not to a full
-          // WordPress product page containing unrelated links and products.
+          final isSponsorship = RegExp(r'كفال|يتيم|أيتام|ايتام|orphan|sponsor', caseSensitive: false)
+              .hasMatch('$title ${wpSelectedTitle ?? ""}');
+          int months = 1;
+          if (isSponsorship && productType == 'simple') {
+            final chosen = await showDialog<int>(context: context, builder: (dialogContext) =>
+              SimpleDialog(title: const Text('مدة الكفالة'), children: [
+                Text('الكفالة الشهرية: ${_plainText(price)}', textAlign: TextAlign.center),
+                for (final entry in const {1:'شهر واحد',3:'3 أشهر',6:'6 أشهر',12:'سنة كاملة'}.entries)
+                  SimpleDialogOption(onPressed: () => Navigator.pop(dialogContext, entry.key),
+                    child: Text(entry.value, textAlign: TextAlign.right)),
+              ]));
+            if (!mounted || chosen == null) return;
+            months = chosen;
+          }
           final target = productId != null && productId > 0 && productType == 'simple'
-              ? 'https://www.aytamaliraq.com/cart/?add-to-cart=$productId'
+              ? 'https://www.aytamaliraq.com/cart/?add-to-cart=$productId&quantity=$months'
               : link;
           setState(() => checkoutUrl = target);
         } : null,
-        icon: const Icon(Icons.shopping_cart_outlined), label: const Text('اختيار الكفالة وإضافتها للسلة')),
+        icon: const Icon(Icons.volunteer_activism_outlined), label: const Text('اختيار الكفالة وإضافتها للسلة')),
     ]);
   }
 
+  Future<void> _checkoutAccount() async {
+    final token = await const FlutterSecureStorage().read(key: 'altaawun_token');
+    if (!mounted) return;
+    final choice = await showDialog<String>(context: context, builder: (ctx) =>
+      SimpleDialog(title: const Text('معلومات المتبرع'), children: [
+        SimpleDialogOption(onPressed: () => Navigator.pop(ctx, 'account'),
+          child: Text(token != null && token.isNotEmpty ? 'تعديل معلوماتي' : 'تسجيل الدخول أو إنشاء حساب جديد')),
+        SimpleDialogOption(onPressed: () => Navigator.pop(ctx, 'guest'),
+          child: const Text('متابعة المساهمة دون إنشاء حساب')),
+      ]));
+    if (!mounted || choice != 'account') return;
+    setState(() {
+      checkoutUrl = null;
+      selectedItem = null;
+      wpSelectedCategory = null;
+      customPage = null;
+      _quickDonationOpen = false;
+      _isSlideDestination = false;
+      page = 7;
+    });
+  }
+
   Widget _inAppCheckout() => Column(children: [
+    if (!_isSlideDestination) TextButton.icon(
+      onPressed: _checkoutAccount,
+      icon: const Icon(Icons.person_outline),
+      label: const Text('الحساب ومعلومات المتبرع')),
+
     TextButton.icon(onPressed: () => setState(() => checkoutUrl = null),
       icon: const Icon(Icons.arrow_forward), label: const Text('العودة إلى التطبيق')),
     Expanded(child: _CheckoutContent(key: ValueKey('$checkoutUrl/$_isSlideDestination'), url: checkoutUrl ?? 'https://www.aytamaliraq.com/cart/', allowSiteNavigation: _isSlideDestination, onPageNotFound: () {
@@ -2351,7 +2393,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
                         icon: Badge(
                           isLabelVisible: _cartCount != null && _cartCount! > 0,
                           label: Text((_cartCount ?? 0).toString()),
-                          child: const Icon(Icons.shopping_cart_outlined,
+                          child: const Icon(Icons.volunteer_activism_outlined,
                             color: Color(0xFF075C39)),
                         ),
                       ),
@@ -2391,7 +2433,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
         icon: Badge(
           isLabelVisible: _cartCount != null && _cartCount! > 0,
           label: Text((_cartCount ?? 0).toString()),
-          child: const Icon(Icons.shopping_cart_outlined, color: green),
+          child: const Icon(Icons.volunteer_activism_outlined, color: green),
         ),
       ), if (page == 0) IconButton(
         tooltip: 'الإشعارات',
@@ -2409,7 +2451,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
         subtitle: const Text('تُحدّث تلقائيًا من لوحة إدارة الموقع'),
         onTap: () { Navigator.pop(context); go(0); },
       ),
-      if (defaultTargetPlatform != TargetPlatform.iOS) ListTile(leading: const Icon(Icons.shopping_cart_outlined, color: green),
+      if (defaultTargetPlatform != TargetPlatform.iOS) ListTile(leading: const Icon(Icons.volunteer_activism_outlined, color: green),
         title: const Text('سلة الكفالات والتبرعات'),
         onTap: () { Navigator.pop(context); _openCart(); }),
       ListTile(
