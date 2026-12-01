@@ -1625,8 +1625,22 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
       setState(() { wpCategories = categories; wpLoading = false; wpError = null; });
     } catch (_) {
       if (!mounted) return;
-      if (!silent || wpCategories.isEmpty) {
-        setState(() { wpError = 'تعذر تحميل تصنيفات الجمعية. تحقق من الاتصال بالإنترنت وحاول مرة أخرى.'; wpLoading = false; });
+      if (wpCategories.isNotEmpty) {
+        setState(() { wpError = null; wpLoading = false; });
+      } else {
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          final cached = jsonDecode(prefs.getString('wp_categories_cache') ?? '[]') as List;
+          final categories = cached.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+          if (!mounted) return;
+          setState(() {
+            wpCategories = categories;
+            wpLoading = false;
+            wpError = categories.isEmpty ? 'لا توجد تصنيفات محفوظة. اتصل بالإنترنت أولاً.' : null;
+          });
+        } catch (_) {
+          if (mounted) setState(() { wpLoading = false; wpError = 'تعذر قراءة التصنيفات المحفوظة'; });
+        }
       }
     } finally {
       _fetchingCategories = false;
