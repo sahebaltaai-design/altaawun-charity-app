@@ -58,6 +58,31 @@ class _NativeSponsorshipCartState extends State<NativeSponsorshipCart> {
   final _api = NativeCartApi();
   bool checking = false;
   String? serverStatus;
+  Future<void> _syncGuestPreview() async {
+    if (checking || saving || items.isEmpty) return;
+    setState(() { checking = true; serverStatus = null; });
+    final pending = List<LocalSponsorship>.of(items);
+    try {
+      for (final item in pending) {
+        final cart = await _api.fetchCart();
+        final match = classifySponsorship(item.productId, item.months, cart['items'] as List);
+        if (match == CartMatch.conflict) {
+          throw StateError('Conflict');
+        }
+        if (match == CartMatch.missing) {
+          final updated = await _api.addItem(item.productId, item.months);
+          if (classifySponsorship(item.productId, item.months, updated['items'] as List) != CartMatch.matching) {
+            throw StateError('Unconfirmed addition');
+          }
+        }
+      }
+      if (mounted) setState(() => serverStatus = 'تمت مطابقة المساهمات مع سلة الضيف التجريبية. بقيت النسخة المحلية محفوظة ولم يتم الدفع.');
+    } catch (_) {
+      if (mounted) setState(() => serverStatus = 'توقفت المزامنة. قد تكون بعض الإضافات وصلت للخادم. افحص السلة قبل المتابعة.');
+    } finally {
+      if (mounted) setState(() => checking = false);
+    }
+  }
   Future<void> _checkServer() async {
     if (checking || saving) return;
     setState(() { checking = true; serverStatus = null; });
@@ -140,7 +165,7 @@ class _NativeSponsorshipCartState extends State<NativeSponsorshipCart> {
                   value: durations.contains(items[i].months) ? items[i].months : null,
                   hint: Text('${items[i].months} شهر'),
                   items: durations.map((m) => DropdownMenuItem(value: m, child: Text('$m شهر'))).toList(),
-                  onChanged: saving ? null : (m) {
+                  onChanged: saving || checking ? null : (m) {
                     if (m == null) return;
                     final old = items[i];
                     final next = [...items];
@@ -148,7 +173,7 @@ class _NativeSponsorshipCartState extends State<NativeSponsorshipCart> {
                     _save(next);
                   }),
                 Text('الإجمالي: ${money(items[i].totalCents)}'),
-                TextButton.icon(onPressed: saving ? null : () {
+                TextButton.icon(onPressed: saving || checking ? null : () {
                   final next = [...items]..removeAt(i);
                   _save(next);
                 }, icon: const Icon(Icons.delete_outline), label: const Text('حذف')),
@@ -157,6 +182,8 @@ class _NativeSponsorshipCartState extends State<NativeSponsorshipCart> {
           const Text('يجب التحقق من الأسعار والتوفر عبر الخادم قبل الدفع.'),
           OutlinedButton.icon(onPressed: checking || saving ? null : _checkServer,
             icon: const Icon(Icons.sync), label: Text(checking ? 'جارٍ الاتصال...' : 'اختبار الاتصال بالسلة')),
+          OutlinedButton(onPressed: checking || saving || items.isEmpty ? null : _syncGuestPreview,
+            child: const Text('مزامنة تجريبية مع سلة الضيف')),
           if (serverStatus != null) Text(serverStatus!),
         ]),
     ));
