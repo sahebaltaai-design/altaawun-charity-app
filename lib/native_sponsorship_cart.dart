@@ -64,6 +64,7 @@ class _NativeSponsorshipCartState extends State<NativeSponsorshipCart> {
   static const durations = [1, 3, 6, 12];
   List<LocalSponsorship> items = [];
   List<dynamic>? accountRows;
+  bool offlineSnapshot = false;
   bool loading = true;
   bool saving = false;
   String? error;
@@ -132,7 +133,7 @@ class _NativeSponsorshipCartState extends State<NativeSponsorshipCart> {
       final token = await const FlutterSecureStorage().read(key: 'altaawun_token');
       if (token != null && token.isNotEmpty) {
         final cart = await NativeAccountCartApi().readCart();
-        if (mounted) setState(() { accountRows = cart['items'] as List; loading = false; });
+        if (mounted) setState(() { accountRows = cart['items'] as List; offlineSnapshot = cart['offline_snapshot'] == true; loading = false; });
         return;
       }
       await requireGuestPreview();
@@ -173,7 +174,7 @@ class _NativeSponsorshipCartState extends State<NativeSponsorshipCart> {
       body: loading ? const Center(child: CircularProgressIndicator())
         : error != null ? Center(child: Text(error!))
         : accountRows != null ? ListView(padding: const EdgeInsets.all(16), children: [
-          const Text('سلة الحساب المحفوظة على الخادم — معاينة للقراءة فقط'),
+          Text(offlineSnapshot ? 'دون اتصال — آخر نسخة محفوظة، الأسعار والتوفر غير مؤكدين' : 'سلة الحساب المحفوظة على الخادم — معاينة للقراءة فقط'),
           Text('عدد المساهمات: ${accountRows!.length}'),
           for (final row in accountRows!) if (row is Map)
             Card(child: ListTile(
