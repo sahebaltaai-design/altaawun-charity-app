@@ -1699,7 +1699,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
               : link;
           setState(() => checkoutUrl = target);
         } : null,
-        icon: const Icon(Icons.shopping_cart_outlined), label: const Text('اختيار الكفالة وإضافتها للسلة')),
+        icon: const Icon(Icons.volunteer_activism_outlined), label: const Text('اختيار الكفالة وإضافتها للسلة')),
     ]);
   }
 
@@ -2351,7 +2351,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
                         icon: Badge(
                           isLabelVisible: _cartCount != null && _cartCount! > 0,
                           label: Text((_cartCount ?? 0).toString()),
-                          child: const Icon(Icons.shopping_cart_outlined,
+                          child: const Icon(Icons.volunteer_activism_outlined,
                             color: Color(0xFF075C39)),
                         ),
                       ),
@@ -2391,7 +2391,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
         icon: Badge(
           isLabelVisible: _cartCount != null && _cartCount! > 0,
           label: Text((_cartCount ?? 0).toString()),
-          child: const Icon(Icons.shopping_cart_outlined, color: green),
+          child: const Icon(Icons.volunteer_activism_outlined, color: green),
         ),
       ), if (page == 0) IconButton(
         tooltip: 'الإشعارات',
@@ -2409,7 +2409,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
         subtitle: const Text('تُحدّث تلقائيًا من لوحة إدارة الموقع'),
         onTap: () { Navigator.pop(context); go(0); },
       ),
-      if (defaultTargetPlatform != TargetPlatform.iOS) ListTile(leading: const Icon(Icons.shopping_cart_outlined, color: green),
+      if (defaultTargetPlatform != TargetPlatform.iOS) ListTile(leading: const Icon(Icons.volunteer_activism_outlined, color: green),
         title: const Text('سلة الكفالات والتبرعات'),
         onTap: () { Navigator.pop(context); _openCart(); }),
       ListTile(
