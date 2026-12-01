@@ -59,7 +59,7 @@ class NativeSponsorshipCart extends StatefulWidget {
   State<NativeSponsorshipCart> createState() => _NativeSponsorshipCartState();
 }
 
-class _NativeSponsorshipCartState extends State<NativeSponsorshipCart> {
+class _NativeSponsorshipCartState extends State<NativeSponsorshipCart> with WidgetsBindingObserver {
   static const storageKey = 'altaawun_local_sponsorship_intentions_v1';
   static const durations = [1, 3, 6, 12];
   List<LocalSponsorship> items = [];
@@ -126,9 +126,23 @@ class _NativeSponsorshipCartState extends State<NativeSponsorshipCart> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
   }
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !loading && !saving && !checking) {
+      _load();
+    }
+  }
   Future<void> _load() async {
+    if (!mounted) return;
+    setState(() { loading = true; error = null; accountRows = null; items = []; });
     try {
       final token = await const FlutterSecureStorage().read(key: 'altaawun_token');
       if (token != null && token.isNotEmpty) {
@@ -176,6 +190,7 @@ class _NativeSponsorshipCartState extends State<NativeSponsorshipCart> {
         : accountRows != null ? ListView(padding: const EdgeInsets.all(16), children: [
           Text(offlineSnapshot ? 'دون اتصال — آخر نسخة محفوظة، الأسعار والتوفر غير مؤكدين' : 'سلة الحساب المحفوظة على الخادم — معاينة للقراءة فقط'),
           Text('عدد المساهمات: ${accountRows!.length}'),
+          OutlinedButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('تحديث السلة')),
           for (final row in accountRows!) if (row is Map)
             Card(child: ListTile(
               leading: (row['image'] ?? '').toString().startsWith('https://www.aytamaliraq.com/')
