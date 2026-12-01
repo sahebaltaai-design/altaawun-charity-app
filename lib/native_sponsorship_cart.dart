@@ -1,3 +1,4 @@
+import 'package:http/http.dart' as http;
 import 'offline_public_image.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'native_account_cart_api.dart';
@@ -140,6 +141,29 @@ class _NativeSponsorshipCartState extends State<NativeSponsorshipCart> with Widg
       _load();
     }
   }
+  Future<void> _diagnoseSession() async {
+    if (checking) return;
+    setState(() { checking = true; serverStatus = null; });
+    try {
+      const storage = FlutterSecureStorage();
+      final token = await storage.read(key: 'altaawun_token');
+      if (token == null || token.isEmpty) throw StateError('Login required');
+      final response = await http.get(
+        Uri.parse('https://www.aytamaliraq.com/wp-json/altaawun-native/v1/session-test'),
+        headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'},
+      ).timeout(const Duration(seconds: 15));
+      if (await storage.read(key: 'altaawun_token') != token || response.statusCode != 200) {
+        throw StateError('Session test unavailable');
+      }
+      final data = jsonDecode(response.body);
+      if (mounted) setState(() => serverStatus =
+        'المصادقة: ${data['authenticated']} | الجلسة: ${data['session_initialized']} | السلة: ${data['cart_initialized']} | التطابق: ${data['session_matches_account']}');
+    } catch (_) {
+      if (mounted) setState(() => serverStatus = 'تعذر اختبار الجلسة');
+    } finally {
+      if (mounted) setState(() => checking = false);
+    }
+  }
   Future<void> _load() async {
     if (!mounted) return;
     setState(() { loading = true; error = null; accountRows = null; items = []; });
@@ -190,6 +214,8 @@ class _NativeSponsorshipCartState extends State<NativeSponsorshipCart> with Widg
         : accountRows != null ? ListView(padding: const EdgeInsets.all(16), children: [
           Text(offlineSnapshot ? 'دون اتصال — آخر نسخة محفوظة، الأسعار والتوفر غير مؤكدين' : 'سلة الحساب المحفوظة على الخادم — معاينة للقراءة فقط'),
           Text('عدد المساهمات: ${accountRows!.length}'),
+          OutlinedButton(onPressed: checking ? null : _diagnoseSession, child: const Text('اختبار جلسة الحساب')),
+          if (serverStatus != null) Text(serverStatus!),
           OutlinedButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('تحديث السلة')),
           for (final row in accountRows!) if (row is Map)
             Card(child: ListTile(
