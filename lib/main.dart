@@ -1689,17 +1689,29 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
         if (isDonation && defaultTargetPlatform != TargetPlatform.iOS) setState(() => checkoutUrl = url);
       })),
       if (isProduct && defaultTargetPlatform != TargetPlatform.iOS) FilledButton.icon(
-        onPressed: valid ? () {
+        onPressed: valid ? () async {
           final productId = int.tryParse((item['id'] ?? '').toString());
           final productType = (item['type'] ?? 'simple').toString();
-          // Simple sponsorships go directly to the cart, not to a full
-          // WordPress product page containing unrelated links and products.
+          final isSponsorship = RegExp(r'كفال|يتيم|أيتام|ايتام|orphan|sponsor', caseSensitive: false)
+              .hasMatch('$title ${wpSelectedTitle ?? ""}');
+          int months = 1;
+          if (isSponsorship && productType == 'simple') {
+            final chosen = await showDialog<int>(context: context, builder: (dialogContext) =>
+              SimpleDialog(title: const Text('مدة الكفالة'), children: [
+                Text('الكفالة الشهرية: ${_plainText(price)}', textAlign: TextAlign.center),
+                for (final entry in const {1:'شهر واحد',3:'3 أشهر',6:'6 أشهر',12:'سنة كاملة'}.entries)
+                  SimpleDialogOption(onPressed: () => Navigator.pop(dialogContext, entry.key),
+                    child: Text(entry.value, textAlign: TextAlign.right)),
+              ]));
+            if (!mounted || chosen == null) return;
+            months = chosen;
+          }
           final target = productId != null && productId > 0 && productType == 'simple'
-              ? 'https://www.aytamaliraq.com/cart/?add-to-cart=$productId'
+              ? 'https://www.aytamaliraq.com/cart/?add-to-cart=$productId&quantity=$months'
               : link;
           setState(() => checkoutUrl = target);
         } : null,
-        icon: const Icon(Icons.shopping_cart_outlined), label: const Text('اختيار الكفالة وإضافتها للسلة')),
+        icon: const Icon(Icons.volunteer_activism_outlined), label: const Text('اختيار الكفالة وإضافتها للسلة')),
     ]);
   }
 
