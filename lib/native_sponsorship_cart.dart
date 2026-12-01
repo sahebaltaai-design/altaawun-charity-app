@@ -63,7 +63,21 @@ class _NativeSponsorshipCartState extends State<NativeSponsorshipCart> {
     try {
       final cart = await _api.fetchCart();
       final rows = cart['items'] as List;
-      if (mounted) setState(() => serverStatus = 'تم الاتصال بسلة الضيف التجريبية: ${rows.length} مساهمة. لم تُنقل المساهمات المحلية.');
+      var matching = 0;
+      var missing = 0;
+      var conflicts = 0;
+      for (final item in items) {
+        final found = rows.where((row) => row is Map && row['id'] == item.productId).toList();
+        if (found.isEmpty) {
+          missing++;
+        } else if (found.length == 1 && (found.first as Map)['quantity'] == item.months) {
+          matching++;
+        } else {
+          conflicts++;
+        }
+      }
+      if (mounted) setState(() => serverStatus =
+        'مطابقة السلة التجريبية: $matching مطابقة، $missing غير موجودة، $conflicts تحتاج مراجعة. لم تُنقل أو تُحذف أي مساهمة.');
     } catch (_) {
       if (mounted) setState(() => serverStatus = 'تعذر الاتصال بالخادم. المساهمات المحلية محفوظة.');
     } finally {
