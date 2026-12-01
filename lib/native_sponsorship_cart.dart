@@ -1,0 +1,107 @@
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Local sponsorship intentions, not confirmed orders or payments.
+class LocalSponsorship {
+  final int productId;
+  final String name;
+  final int monthlyCents;
+  final int months;
+  const LocalSponsorship(this.productId, this.name, this.monthlyCents, this.months);
+  int get totalCents => monthlyCents * months;
+  Map<String, dynamic> toJson() => {
+    'id': productId, 'name': name, 'monthlyCents': monthlyCents, 'months': months,
+  };
+  factory LocalSponsorship.fromJson(Map<String, dynamic> j) =>
+      LocalSponsorship(j['id'] as int, j['name'] as String,
+          j['monthlyCents'] as int, j['months'] as int);
+}
+
+class NativeSponsorshipCart extends StatefulWidget {
+  const NativeSponsorshipCart({super.key});
+  @override
+  State<NativeSponsorshipCart> createState() => _NativeSponsorshipCartState();
+}
+
+class _NativeSponsorshipCartState extends State<NativeSponsorshipCart> {
+  static const storageKey = 'altaawun_local_sponsorship_intentions_v1';
+  static const durations = [1, 3, 6, 12];
+  List<LocalSponsorship> items = [];
+  bool loading = true;
+  bool saving = false;
+  String? error;
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+  Future<void> _load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(storageKey);
+      final decoded = raw == null ? <dynamic>[] : jsonDecode(raw) as List;
+      final loaded = decoded.map((e) => LocalSponsorship.fromJson(
+          Map<String, dynamic>.from(e as Map))).toList();
+      if (!mounted) return;
+      setState(() { items = loaded; loading = false; });
+    } catch (_) {
+      if (mounted) setState(() { loading = false; error = 'تعذر قراءة السلة المحفوظة'; });
+    }
+  }
+  Future<void> _save(List<LocalSponsorship> next) async {
+    if (saving || error != null) return;
+    setState(() => saving = true);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!await prefs.setString(storageKey, jsonEncode(next.map((e) => e.toJson()).toList()))) {
+        throw StateError('Local save failed');
+      }
+      if (mounted) setState(() => items = next);
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تعذر حفظ التعديل')));
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+  String money(int cents) => '\$${(cents / 100).toStringAsFixed(2)}';
+  @override
+  Widget build(BuildContext context) {
+    final total = items.fold<int>(0, (sum, item) => sum + item.totalCents);
+    return Directionality(textDirection: TextDirection.rtl, child: Scaffold(
+      appBar: AppBar(title: Text('بيت التكافل (${items.length})')),
+      body: loading ? const Center(child: CircularProgressIndicator())
+        : error != null ? Center(child: Text(error!))
+        : ListView(padding: const EdgeInsets.all(16), children: [
+          const Text('المساهمات المحفوظة على الجهاز — لم يتم الدفع'),
+          if (items.isEmpty) const Padding(padding: EdgeInsets.all(24),
+            child: Text('لا توجد مساهمات محلية')),
+          for (var i = 0; i < items.length; i++) Card(child: Padding(
+            padding: const EdgeInsets.all(12), child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text(items[i].name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                Text('سعر الشهر: ${money(items[i].monthlyCents)}'),
+                DropdownButton<int>(
+                  value: durations.contains(items[i].months) ? items[i].months : null,
+                  hint: Text('${items[i].months} شهر'),
+                  items: durations.map((m) => DropdownMenuItem(value: m, child: Text('$m شهر'))).toList(),
+                  onChanged: saving ? null : (m) {
+                    if (m == null) return;
+                    final old = items[i];
+                    final next = [...items];
+                    next[i] = LocalSponsorship(old.productId, old.name, old.monthlyCents, m);
+                    _save(next);
+                  }),
+                Text('الإجمالي: ${money(items[i].totalCents)}'),
+                TextButton.icon(onPressed: saving ? null : () {
+                  final next = [...items]..removeAt(i);
+                  _save(next);
+                }, icon: const Icon(Icons.delete_outline), label: const Text('حذف')),
+              ]))),
+          Text('الإجمالي التقديري: ${money(total)}'),
+          const Text('يجب التحقق من الأسعار والتوفر عبر الخادم قبل الدفع.'),
+        ]),
+    ));
+  }
+}
