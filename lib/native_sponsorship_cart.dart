@@ -1,3 +1,4 @@
+import 'offline_public_image.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'native_account_cart_api.dart';
 import 'cart_reconciliation.dart';
@@ -176,6 +177,11 @@ class _NativeSponsorshipCartState extends State<NativeSponsorshipCart> {
           Text('عدد المساهمات: ${accountRows!.length}'),
           for (final row in accountRows!) if (row is Map)
             Card(child: ListTile(
+              leading: (row['image'] ?? '').toString().startsWith('https://www.aytamaliraq.com/')
+                || (row['image'] ?? '').toString().startsWith('https://aytamaliraq.com/')
+                ? OfflinePublicImage(row['image'].toString(), width: 56, height: 56,
+                    fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.volunteer_activism_outlined))
+                : const Icon(Icons.volunteer_activism_outlined),
               title: Text((row['name'] ?? '').toString().isEmpty
                 ? 'المنتج: ${row['product_id']}' : row['name'].toString()),
               subtitle: Text('الكمية: ${row['quantity']}\n'
