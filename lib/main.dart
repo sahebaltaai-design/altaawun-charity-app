@@ -2783,11 +2783,23 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
   Future<List<Map<String, dynamic>>>? _newsCache;
   Future<List<Map<String, dynamic>>> _fetchNews() async {
     final uri = Uri.parse('https://www.aytamaliraq.com/wp-json/wp/v2/posts?_embed=1&per_page=50&orderby=date&order=desc');
-    final response = await http.get(uri).timeout(const Duration(seconds: 20));
-    if (response.statusCode != 200) throw Exception('تعذر تحميل الأخبار');
-    final data = jsonDecode(utf8.decode(response.bodyBytes));
-    if (data is! List) throw Exception('استجابة غير متوقعة');
-    return data.whereType<Map<String, dynamic>>().toList();
+    const key = 'altaawun_news_cache_v1';
+    final prefs = await SharedPreferences.getInstance();
+    try {
+      final response = await http.get(uri).timeout(const Duration(seconds: 20));
+      if (response.statusCode != 200) throw Exception('تعذر تحميل الأخبار');
+      final raw = utf8.decode(response.bodyBytes);
+      final data = jsonDecode(raw);
+      if (data is! List) throw Exception('استجابة غير متوقعة');
+      await prefs.setString(key, raw);
+      return data.whereType<Map<String, dynamic>>().toList();
+    } catch (_) {
+      final raw = prefs.getString(key);
+      if (raw == null) rethrow;
+      final data = jsonDecode(raw);
+      if (data is! List) rethrow;
+      return data.whereType<Map<String, dynamic>>().toList();
+    }
   }
 
   void _refreshNews() => setState(() { _newsCache = _fetchNews(); });
@@ -4165,11 +4177,23 @@ class _CategoryAddFieldState extends State<_CategoryAddField> {
   Future<List<Map<String, dynamic>>>? _newsCache;
   Future<List<Map<String, dynamic>>> _fetchNews() async {
     final uri = Uri.parse('https://www.aytamaliraq.com/wp-json/wp/v2/posts?_embed=1&per_page=50&orderby=date&order=desc');
-    final response = await http.get(uri).timeout(const Duration(seconds: 20));
-    if (response.statusCode != 200) throw Exception('تعذر تحميل الأخبار');
-    final data = jsonDecode(utf8.decode(response.bodyBytes));
-    if (data is! List) throw Exception('استجابة غير متوقعة');
-    return data.whereType<Map<String, dynamic>>().toList();
+    const key = 'altaawun_news_cache_v1';
+    final prefs = await SharedPreferences.getInstance();
+    try {
+      final response = await http.get(uri).timeout(const Duration(seconds: 20));
+      if (response.statusCode != 200) throw Exception('تعذر تحميل الأخبار');
+      final raw = utf8.decode(response.bodyBytes);
+      final data = jsonDecode(raw);
+      if (data is! List) throw Exception('استجابة غير متوقعة');
+      await prefs.setString(key, raw);
+      return data.whereType<Map<String, dynamic>>().toList();
+    } catch (_) {
+      final raw = prefs.getString(key);
+      if (raw == null) rethrow;
+      final data = jsonDecode(raw);
+      if (data is! List) rethrow;
+      return data.whereType<Map<String, dynamic>>().toList();
+    }
   }
 
   void _refreshNews() => setState(() { _newsCache = _fetchNews(); });
