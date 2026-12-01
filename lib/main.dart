@@ -2631,6 +2631,28 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
           Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
         ])));
 
+  Future<http.Response> _loadCachedSponsorshipProducts(int id) async {
+    final prefs = await SharedPreferences.getInstance();
+    final key = 'altaawun_sponsorship_catalog_v1_$id';
+    try {
+      final response = await http.get(Uri.parse('$_site/wp-json/altaawun/v1/products?category=$id'))
+          .timeout(const Duration(seconds: 15));
+      if (response.statusCode == 200) {
+        final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+        if (decoded is Map && decoded['products'] is List) {
+          await prefs.setString(key, utf8.decode(response.bodyBytes));
+          return response;
+        }
+      }
+    } catch (_) {
+      // A previously downloaded catalog remains available offline.
+    }
+    final cached = prefs.getString(key);
+    if (cached == null) throw StateError('No cached sponsorship catalog');
+    return http.Response.bytes(utf8.encode(cached), 200,
+        headers: {'content-type': 'application/json; charset=utf-8', 'x-altaawun-cache': '1'});
+  }
+
   Widget _sponsorshipProducts() {
     final categories = wpCategories.where((c) =>
       c['type'] == 'product_cat' &&
@@ -2652,8 +2674,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
         style: TextStyle(fontSize: 21, color: deepGreen, fontWeight: FontWeight.bold)),
       const SizedBox(height: 12),
       FutureBuilder<http.Response>(
-        future: http.get(Uri.parse('$_site/wp-json/altaawun/v1/products?category=$id'))
-          .timeout(const Duration(seconds: 15)),
+        future: _loadCachedSponsorshipProducts(id),
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
             return const Center(child: Padding(padding: EdgeInsets.all(20),
@@ -2667,6 +2688,8 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
             final products = (decoded['products'] as List).whereType<Map>().take(10).toList();
             if (products.isEmpty) return const Text('لا توجد كفالات منشورة حاليًا');
             return Column(children: [
+              if (snapshot.data?.headers['x-altaawun-cache'] == '1')
+                const Padding(padding: EdgeInsets.all(8), child: Text('بيانات محفوظة — تحقق من التوفر عند الاتصال')),
               for (final product in products) Card(
                 margin: const EdgeInsets.only(bottom: 12),
                 child: Padding(padding: const EdgeInsets.all(12), child: Row(
