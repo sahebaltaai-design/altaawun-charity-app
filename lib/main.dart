@@ -1715,7 +1715,34 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
     ]);
   }
 
+  Future<void> _checkoutAccount() async {
+    final token = await const FlutterSecureStorage().read(key: 'altaawun_token');
+    if (!mounted) return;
+    final choice = await showDialog<String>(context: context, builder: (ctx) =>
+      SimpleDialog(title: const Text('معلومات المتبرع'), children: [
+        SimpleDialogOption(onPressed: () => Navigator.pop(ctx, 'account'),
+          child: Text(token != null && token.isNotEmpty ? 'تعديل معلوماتي' : 'تسجيل الدخول أو إنشاء حساب جديد')),
+        SimpleDialogOption(onPressed: () => Navigator.pop(ctx, 'guest'),
+          child: const Text('متابعة المساهمة دون إنشاء حساب')),
+      ]));
+    if (!mounted || choice != 'account') return;
+    setState(() {
+      checkoutUrl = null;
+      selectedItem = null;
+      wpSelectedCategory = null;
+      customPage = null;
+      _quickDonationOpen = false;
+      _isSlideDestination = false;
+      page = 7;
+    });
+  }
+
   Widget _inAppCheckout() => Column(children: [
+    if (!_isSlideDestination) TextButton.icon(
+      onPressed: _checkoutAccount,
+      icon: const Icon(Icons.person_outline),
+      label: const Text('الحساب ومعلومات المتبرع')),
+
     TextButton.icon(onPressed: () => setState(() => checkoutUrl = null),
       icon: const Icon(Icons.arrow_forward), label: const Text('العودة إلى التطبيق')),
     Expanded(child: _CheckoutContent(key: ValueKey('$checkoutUrl/$_isSlideDestination'), url: checkoutUrl ?? 'https://www.aytamaliraq.com/cart/', allowSiteNavigation: _isSlideDestination, onPageNotFound: () {
