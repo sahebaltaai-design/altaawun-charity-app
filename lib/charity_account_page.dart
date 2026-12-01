@@ -84,7 +84,8 @@ class _AccountState extends State<CharityAccountPage> {
       final result = await api('me', bearer: saved);
       if (mounted) setState(() { token = saved; user = Map<String, dynamic>.from(result['user'] as Map); });
       await loadOrders();
-    } catch (_) { await storage.delete(key: 'altaawun_token'); }
+    } catch (_) { await storage.delete(key: 'altaawun_token');
+      await storage.delete(key: 'altaawun_account_cart_snapshot_v1'); }
     finally { if (mounted) setState(() => busy = false); }
   }
 
@@ -195,6 +196,7 @@ class _AccountState extends State<CharityAccountPage> {
     setState(() => busy = true);
     try { if (old != null) await api('logout', body: {}, bearer: old); } catch (_) {}
     await storage.delete(key: 'altaawun_token');
+      await storage.delete(key: 'altaawun_account_cart_snapshot_v1');
     if (mounted) setState(() { token = null; user = null; orders = []; busy = false; mode = 'login'; });
   }
 
@@ -313,6 +315,7 @@ class _AccountState extends State<CharityAccountPage> {
         body: {'confirm': 'DELETE', 'password': currentPassword.text});
       if (result['deleted'] != true) throw Exception('لم يؤكد الخادم حذف الحساب');
       await storage.delete(key: 'altaawun_token');
+      await storage.delete(key: 'altaawun_account_cart_snapshot_v1');
       if (!mounted) return;
       setState(() {
         token = null;
