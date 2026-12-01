@@ -1,3 +1,4 @@
+import 'native_cart_api.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -53,6 +54,22 @@ class _NativeSponsorshipCartState extends State<NativeSponsorshipCart> {
   bool loading = true;
   bool saving = false;
   String? error;
+  final _api = NativeCartApi();
+  bool checking = false;
+  String? serverStatus;
+  Future<void> _checkServer() async {
+    if (checking || saving) return;
+    setState(() { checking = true; serverStatus = null; });
+    try {
+      final cart = await _api.fetchCart();
+      final rows = cart['items'] as List;
+      if (mounted) setState(() => serverStatus = 'تم الاتصال بسلة الضيف التجريبية: ${rows.length} مساهمة. لم تُنقل المساهمات المحلية.');
+    } catch (_) {
+      if (mounted) setState(() => serverStatus = 'تعذر الاتصال بالخادم. المساهمات المحلية محفوظة.');
+    } finally {
+      if (mounted) setState(() => checking = false);
+    }
+  }
   @override
   void initState() {
     super.initState();
@@ -123,6 +140,9 @@ class _NativeSponsorshipCartState extends State<NativeSponsorshipCart> {
               ]))),
           Text('الإجمالي التقديري: ${money(total)}'),
           const Text('يجب التحقق من الأسعار والتوفر عبر الخادم قبل الدفع.'),
+          OutlinedButton.icon(onPressed: checking || saving ? null : _checkServer,
+            icon: const Icon(Icons.sync), label: Text(checking ? 'جارٍ الاتصال...' : 'اختبار الاتصال بالسلة')),
+          if (serverStatus != null) Text(serverStatus!),
         ]),
     ));
   }
