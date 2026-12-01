@@ -4,6 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+class AccountApiException implements Exception {
+  final int status;
+  final String message;
+  const AccountApiException(this.status, this.message);
+  @override
+  String toString() => message;
+}
+
 class CharityAccountPage extends StatefulWidget {
   final int? cartCount;
   final VoidCallback onOpenCart;
@@ -70,7 +78,7 @@ class _AccountState extends State<CharityAccountPage> {
         'protected_account': 'لا يمكن حذف حساب الإدارة من التطبيق',
         'account_delete_failed': 'تعذر حذف الحساب؛ حاول مرة أخرى',
       };
-      throw Exception(messages[code] ?? 'فشل الاتصال: ' + response.statusCode.toString());
+      throw AccountApiException(response.statusCode, messages[code] ?? 'فشل الاتصال: ' + response.statusCode.toString());
     }
     if (decoded is! Map) throw Exception('استجابة غير متوقعة');
     return Map<String, dynamic>.from(decoded);
@@ -84,8 +92,16 @@ class _AccountState extends State<CharityAccountPage> {
       final result = await api('me', bearer: saved);
       if (mounted) setState(() { token = saved; user = Map<String, dynamic>.from(result['user'] as Map); });
       await loadOrders();
-    } catch (_) { await storage.delete(key: 'altaawun_token');
-      await storage.delete(key: 'altaawun_account_cart_snapshot_v1'); }
+     } catch (e) {
+      if (await storage.read(key: 'altaawun_token') == saved) {
+        if (e is AccountApiException && (e.status == 401 || e.status == 403)) {
+          await storage.delete(key: 'altaawun_token');
+          await storage.delete(key: 'altaawun_account_cart_snapshot_v1');
+        } else if (mounted) {
+          setState(() => error = 'تعذر التحقق من الحساب الآن. الجلسة المحفوظة لم تُحذف؛ أعد الاتصال للتحقق.');
+        }
+      }
+    }
     finally { if (mounted) setState(() => busy = false); }
   }
 
