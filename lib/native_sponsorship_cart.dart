@@ -18,6 +18,28 @@ class LocalSponsorship {
           j['monthlyCents'] as int, j['months'] as int);
 }
 
+/// Persists a sponsorship intention without creating a server order.
+Future<void> saveLocalSponsorship(LocalSponsorship item) async {
+  if (item.productId <= 0 || item.monthlyCents < 0 || item.months < 1 || item.months > 120) {
+    throw ArgumentError('Invalid sponsorship');
+  }
+  final prefs = await SharedPreferences.getInstance();
+  const key = 'altaawun_local_sponsorship_intentions_v1';
+  final raw = prefs.getString(key);
+  final rows = raw == null ? <dynamic>[] : jsonDecode(raw) as List;
+  final items = rows.map((e) => LocalSponsorship.fromJson(
+      Map<String, dynamic>.from(e as Map))).toList();
+  final index = items.indexWhere((e) => e.productId == item.productId);
+  if (index < 0) {
+    items.add(item);
+  } else {
+    items[index] = item;
+  }
+  if (!await prefs.setString(key, jsonEncode(items.map((e) => e.toJson()).toList()))) {
+    throw StateError('Local save failed');
+  }
+}
+
 class NativeSponsorshipCart extends StatefulWidget {
   const NativeSponsorshipCart({super.key});
   @override
