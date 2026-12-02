@@ -531,7 +531,11 @@ class _CheckoutContentState extends State<_CheckoutContent> {
   function parse(doc){
     var fields = Array.from(doc.querySelectorAll(
       '.woocommerce-cart-form input.qty, .wc-block-cart-items input.wc-block-components-quantity-selector__input, .wc-block-cart-items input[type="number"]'));
-    if(fields.length) return fields.reduce(function(sum,el){return sum+(parseInt(el.value,10)||0);},0);
+    // Count distinct cart rows, never sponsorship months.
+    if(fields.length) {
+      var parents = new Set(fields.map(function(el){return el.closest('.cart_item, .wc-block-cart-items__row');}).filter(Boolean));
+      if(parents.size) return parents.size;
+    }
     var empty = doc.querySelector('.cart-empty, .wc-block-cart__empty-cart__title, .wc-block-cart__empty-cart');
     if(empty) return 0;
     var rows = doc.querySelectorAll('.woocommerce-cart-form .cart_item, .wc-block-cart-items__row');
@@ -2507,7 +2511,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
             key: ValueKey('cart-reader-$_cartRefreshKey'),
             url: 'https://www.aytamaliraq.com/cart/',
             onCartCount: (count) {
-              if (mounted && _cartCount != count) setState(() => _cartCount = count);
+              if (mounted && checkoutUrl == null && _cartCount != count) setState(() => _cartCount = count);
             },
           ),
         ),
