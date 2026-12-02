@@ -108,9 +108,9 @@ class _AccountState extends State<CharityAccountPage> {
 
   Future<void> submit() async {
     if (busy) return;
-    if (mode == 'register' && [name, surname, phone, country, province, city, address]
+    if (mode == 'register' && [name, surname, phone, country, province]
         .any((field) => field.text.trim().isEmpty)) {
-      setState(() => error = 'أكمل الاسم والهاتف والعنوان');
+      setState(() => error = 'أكمل الاسم والهاتف والدولة والمحافظة أو الولاية');
       return;
     }
     if (mode == 'verify' && !RegExp(r'^[0-9]{6}$').hasMatch(code.text.trim())) {
@@ -408,9 +408,9 @@ class _AccountState extends State<CharityAccountPage> {
         const SizedBox(height: 12),
         TextField(controller: province, decoration: const InputDecoration(labelText: 'المحافظة أو الولاية', border: OutlineInputBorder())),
         const SizedBox(height: 12),
-        TextField(controller: city, decoration: const InputDecoration(labelText: 'المدينة', border: OutlineInputBorder())),
+        TextField(controller: city, decoration: const InputDecoration(labelText: 'المدينة (اختياري)', border: OutlineInputBorder())),
         const SizedBox(height: 12),
-        TextField(controller: address, decoration: const InputDecoration(labelText: 'العنوان', border: OutlineInputBorder())),
+        TextField(controller: address, decoration: const InputDecoration(labelText: 'العنوان (اختياري)', border: OutlineInputBorder())),
         const SizedBox(height: 12),
       ],
       if (mode == 'verify') ...[
