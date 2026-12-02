@@ -93,6 +93,9 @@ jobs:
           flutter create --platforms=android \
             --org com.altaawuncharity .
 
+      - name: Configure registration location permissions
+        run: python3 tool/configure_location.py
+
       - name: Enable microphone permission for opt-in voice assistant
         run: |
           python3 - <<'PY'

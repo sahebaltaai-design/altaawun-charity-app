@@ -16,6 +16,9 @@ jobs:
           cache: true
       - name: Generate Android project
         run: flutter create --platforms=android --org com.altaawuncharity --project-name altaawun_charity_app .
+      - name: Configure registration location permissions
+        run: python3 tool/configure_location.py
+
       - name: Configure Arabic app name
         run: bash tool/configure_app_name.sh && bash tool/configure_firebase.sh
       - name: Install dependencies

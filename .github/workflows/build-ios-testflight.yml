@@ -80,6 +80,9 @@ jobs:
           flutter create --platforms=ios --org com.altaawun --project-name altaawun_charity_app .
           flutter pub get
 
+      - name: Configure registration location permissions
+        run: python3 tool/configure_location.py
+
       - name: Set iOS home screen app name to Altaawn
         run: |
           bash tool/configure_app_name.sh
