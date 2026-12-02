@@ -74,7 +74,7 @@ Future<void> _initializeNotificationChannels() async {
   // These channels and the icon resource are Android-only.
   if (defaultTargetPlatform != TargetPlatform.android) return;
   await _localNotifications.initialize(const InitializationSettings(
-    android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+    android: AndroidInitializationSettings('ic_altaawun_notification'),
   ), onDidReceiveNotificationResponse: (response) {
     notificationTapUrl.value = response.payload;
   });
@@ -884,6 +884,8 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
       message.notification?.body ?? 'لديك إشعار جديد',
       NotificationDetails(android: AndroidNotificationDetails(
         channelId, 'إشعارات الجمعية',
+        icon: 'ic_altaawun_notification',
+        largeIcon: const DrawableResourceAndroidBitmap('@mipmap/ic_launcher'),
         importance: Importance.high, priority: Priority.high,
         playSound: true,
         sound: tone == 'default' ? null : RawResourceAndroidNotificationSound('altaawun_' + tone),
