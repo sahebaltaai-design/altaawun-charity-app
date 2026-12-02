@@ -1,3 +1,4 @@
+import 'native_donor_details.dart';
 import 'package:http/http.dart' as http;
 import 'offline_public_image.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -268,6 +269,14 @@ class _NativeSponsorshipCartState extends State<NativeSponsorshipCart> with Widg
           OutlinedButton(onPressed: checking || saving || items.isEmpty ? null : _syncGuestPreview,
             child: const Text('مزامنة تجريبية مع سلة الضيف')),
           if (serverStatus != null) Text(serverStatus!),
+          FilledButton(onPressed: checking || saving || items.isEmpty ? null : () async {
+            final draft = await Navigator.of(context).push<Map<String, String>>(
+              MaterialPageRoute(builder: (_) => const NativeDonorDetails()));
+            if (draft != null && mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                content: Text('تم التحقق من المعلومات محلياً فقط. ربط الدفع لم يكتمل.')));
+            }
+          }, child: const Text('معاينة معلومات المتبرع')),
         ]),
     ));
   }
