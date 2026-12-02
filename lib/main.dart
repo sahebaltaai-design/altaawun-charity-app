@@ -468,6 +468,7 @@ class _CheckoutContentState extends State<_CheckoutContent> {
               controller.runJavaScript(_slideDetailDisplayScript);
             } else {
               controller.runJavaScript(_cartWatcherScript);
+              controller.runJavaScript(_hideDuplicateCartScript);
               controller.runJavaScript(_appCheckoutDisplayScript);
             }
           }
@@ -504,7 +505,7 @@ class _CheckoutContentState extends State<_CheckoutContent> {
     var style = document.createElement('style');
     style.id = 'altaawun-app-checkout-style';
     style.textContent = [
-      'header.site-header, #masthead, .site-header, .elementor-location-header,',
+      'header, #masthead, .site-header, .elementor-location-header, #aa-mobile-cart, #aa-mobile-cart-count,',
       'footer, footer.site-footer, #colophon, .site-footer, .elementor-location-footer,',
       '#footer, .footer, .footer-area, .footer-main, .footer-bottom, .site-footer-wrap,',
       '.elementor-widget-social-icons, .social-icons, .footer-social,',
@@ -514,6 +515,12 @@ class _CheckoutContentState extends State<_CheckoutContent> {
       'body {overflow-x:hidden!important;}',
       '.site-content, .content-area, main, .woocommerce {max-width:100%!important;}'
     ].join(' ');
+    document.head.appendChild(style);
+  })();''';
+
+  static const _hideDuplicateCartScript = r'''(function(){
+    var style=document.createElement('style');
+    style.textContent='#aa-mobile-cart,#aa-mobile-cart-count,a.cart-handler,.cart-box.woocommerce{display:none!important}';
     document.head.appendChild(style);
   })();''';
 
@@ -2405,10 +2412,6 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
           label: Text((_cartCount ?? 0).toString()),
           child: const Icon(Icons.volunteer_activism_outlined, color: green),
         ),
-      ), if (page == 0) IconButton(
-        tooltip: 'الإشعارات',
-        onPressed: _showInbox,
-        icon: _inboxIcon(),
       )],
     ),
     drawer: Drawer(child: SafeArea(child: Column(children: [
