@@ -17,6 +17,7 @@ class _AccountState extends State<CharityAccountPage> {
   static const storage = FlutterSecureStorage();
   final email = TextEditingController();
   final password = TextEditingController();
+  final passwordConfirm = TextEditingController();
   final name = TextEditingController();
   final surname = TextEditingController();
   final phone = TextEditingController();
@@ -36,7 +37,7 @@ class _AccountState extends State<CharityAccountPage> {
   @override
   void initState() { super.initState(); restore(); }
   @override
-  void dispose() { email.dispose(); password.dispose(); name.dispose(); surname.dispose(); phone.dispose(); country.dispose(); province.dispose(); city.dispose(); address.dispose(); code.dispose(); super.dispose(); }
+  void dispose() { email.dispose(); password.dispose(); passwordConfirm.dispose(); name.dispose(); surname.dispose(); phone.dispose(); country.dispose(); province.dispose(); city.dispose(); address.dispose(); code.dispose(); super.dispose(); }
 
   Future<Map<String, dynamic>> api(String path, {Map<String, String>? body, String? bearer, bool v2 = false}) async {
     final headers = <String, String>{'Accept': 'application/json'};
@@ -113,6 +114,10 @@ class _AccountState extends State<CharityAccountPage> {
       setState(() => error = 'أكمل الاسم والهاتف والدولة والمحافظة أو الولاية');
       return;
     }
+    if (mode == 'register' && password.text != passwordConfirm.text) {
+      setState(() => error = 'كلمتا المرور غير متطابقتين');
+      return;
+    }
     if (mode == 'verify' && !RegExp(r'^[0-9]{6}$').hasMatch(code.text.trim())) {
       setState(() => error = 'أدخل رمز التأكيد من 6 أرقام');
       return;
@@ -161,6 +166,7 @@ class _AccountState extends State<CharityAccountPage> {
         if (received == null || received.isEmpty || result['user'] is! Map) throw Exception('جلسة غير صالحة');
         await storage.write(key: 'altaawun_token', value: received);
         password.clear();
+        passwordConfirm.clear();
         code.clear();
         if (!mounted) return;
         setState(() { token = received; user = Map<String, dynamic>.from(result['user'] as Map); mode = 'login'; pendingEmail = null; });
@@ -427,6 +433,11 @@ class _AccountState extends State<CharityAccountPage> {
         const SizedBox(height: 12),
         TextField(controller: password, obscureText: true,
           decoration: const InputDecoration(labelText: 'كلمة المرور', border: OutlineInputBorder())),
+      ],
+      if (mode == 'register') ...[
+        const SizedBox(height: 12),
+        TextField(controller: passwordConfirm, obscureText: true,
+          decoration: const InputDecoration(labelText: 'تأكيد كلمة المرور', border: OutlineInputBorder())),
       ],
       const SizedBox(height: 16),
       FilledButton(onPressed: busy ? null : submit,
