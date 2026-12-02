@@ -208,7 +208,7 @@ class _NativeSponsorshipCartState extends State<NativeSponsorshipCart> with Widg
   Widget build(BuildContext context) {
     final total = items.fold<int>(0, (sum, item) => sum + item.totalCents);
     return Directionality(textDirection: TextDirection.rtl, child: Scaffold(
-      appBar: AppBar(title: Text('بيت التكافل (${items.length})')),
+      appBar: AppBar(title: Text('بيت التكافل (${accountRows?.length ?? items.length})')),
       body: loading ? const Center(child: CircularProgressIndicator())
         : error != null ? Center(child: Text(error!))
         : accountRows != null ? ListView(padding: const EdgeInsets.all(16), children: [
@@ -238,7 +238,11 @@ class _NativeSponsorshipCartState extends State<NativeSponsorshipCart> with Widg
           for (var i = 0; i < items.length; i++) Card(child: Padding(
             padding: const EdgeInsets.all(12), child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text(items[i].name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                Row(children: [
+                  const Icon(Icons.volunteer_activism_outlined, color: Color(0xFF075C39), size: 36),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(items[i].name, style: const TextStyle(fontWeight: FontWeight.bold))),
+                ]),
                 Text('سعر الشهر: ${money(items[i].monthlyCents)}'),
                 DropdownButton<int>(
                   value: durations.contains(items[i].months) ? items[i].months : null,
