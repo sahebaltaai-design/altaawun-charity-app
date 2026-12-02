@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -28,7 +27,7 @@ class _AccountState extends State<CharityAccountPage> {
   final name = TextEditingController();
   final surname = TextEditingController();
   final phone = TextEditingController();
-  final country = TextEditingController(text: 'IQ');
+  final country = TextEditingController();
   final province = TextEditingController();
   final city = TextEditingController();
   final address = TextEditingController();
@@ -42,7 +41,7 @@ class _AccountState extends State<CharityAccountPage> {
   bool busy = false;
 
   @override
-  void initState() { super.initState(); restore(); }
+  void initState() { super.initState(); country.text = WidgetsBinding.instance.platformDispatcher.locale.countryCode?.toUpperCase() ?? ''; restore(); }
   @override
   void dispose() { email.dispose(); password.dispose(); name.dispose(); surname.dispose(); phone.dispose(); country.dispose(); province.dispose(); city.dispose(); address.dispose(); code.dispose(); super.dispose(); }
 
@@ -364,7 +363,7 @@ class _AccountState extends State<CharityAccountPage> {
       textAlign: TextAlign.center, style: const TextStyle(color: Colors.deepOrange))),
     if (user != null) ...[
       Card(child: ListTile(title: const Text('البريد الإلكتروني'), subtitle: Text(user!['email']?.toString() ?? ''))),
-      if (Platform.isIOS) ...[
+      ...[
         Card(child: ListTile(
           leading: const Icon(Icons.location_on_outlined, color: Color(0xFF00652A)),
           title: const Text('معلوماتي وعنوان الفاتورة'),
@@ -385,7 +384,7 @@ class _AccountState extends State<CharityAccountPage> {
       const SizedBox(height: 16),
       const Text('كفالاتي في السلة', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
       Card(child: ListTile(
-        leading: const Icon(Icons.shopping_cart_outlined, color: Color(0xFF00652A)),
+        leading: const Icon(Icons.volunteer_activism_outlined, color: Color(0xFF00652A)),
         title: Text(widget.cartCount == null ? 'عرض سلة الكفالات' :
           'عدد الكفالات في السلة: ' + widget.cartCount.toString()),
         subtitle: const Text('راجع الأيتام والمبالغ قبل إتمام التبرع'),
@@ -423,7 +422,7 @@ class _AccountState extends State<CharityAccountPage> {
         const SizedBox(height: 12),
         TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'رقم الهاتف', border: OutlineInputBorder())),
         const SizedBox(height: 12),
-        TextField(controller: country, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'رمز الدولة مثل IQ أو US', border: OutlineInputBorder())),
+        TextField(controller: country, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'رمز الدولة (حسب إعدادات الهاتف، قابل للتعديل)', border: OutlineInputBorder())),
         const SizedBox(height: 12),
         TextField(controller: province, decoration: const InputDecoration(labelText: 'المحافظة أو الولاية', border: OutlineInputBorder())),
         const SizedBox(height: 12),
