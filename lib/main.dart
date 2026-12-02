@@ -2983,7 +2983,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
     ));
   }
 
-  Widget _accountPage() => CharityAccountPage(cartCount: _cartCount, onOpenCart: _openCart);
+  Widget _accountPage() => CharityAccountPage(cartCount: _cartCount, onOpenCart: kDebugMode ? _openLocalCartPreview : _openCart);
 
   Widget _section() {
     final descriptions = [
