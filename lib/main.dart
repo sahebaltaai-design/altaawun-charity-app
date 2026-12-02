@@ -352,7 +352,8 @@ class _CheckoutContent extends StatefulWidget {
   final ValueChanged<int> onCartCount;
   final bool allowSiteNavigation;
   final VoidCallback? onPageNotFound;
-  const _CheckoutContent({super.key, required this.url, required this.onCartCount, this.allowSiteNavigation = false, this.onPageNotFound});
+  final VoidCallback? onReturnToApp;
+  const _CheckoutContent({super.key, required this.url, required this.onCartCount, this.allowSiteNavigation = false, this.onPageNotFound, this.onReturnToApp});
   @override
   State<_CheckoutContent> createState() => _CheckoutContentState();
 }
@@ -452,6 +453,10 @@ class _CheckoutContentState extends State<_CheckoutContent> {
           final isReturnHome = path == '/' && currentUri != null &&
               const ['aytamaliraq.com', 'www.aytamaliraq.com'].contains(currentUri.host) &&
               (currentUri.path.startsWith('/wp-json/altaawun-zaincash/v1/redirect') || currentUri.queryParameters.containsKey('azc_return'));
+          if (isReturnHome && !isAction && widget.onReturnToApp != null) {
+            widget.onReturnToApp!();
+            return NavigationDecision.prevent;
+          }
           return isOriginal || isCheckout || isAction || isReturnHome
               ? NavigationDecision.navigate : NavigationDecision.prevent;
         },
@@ -1751,7 +1756,11 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
   Widget _inAppCheckout() => Column(children: [
     TextButton.icon(onPressed: () => setState(() => checkoutUrl = null),
       icon: const Icon(Icons.arrow_forward), label: const Text('العودة إلى التطبيق')),
-    Expanded(child: _CheckoutContent(key: ValueKey('$checkoutUrl/$_isSlideDestination'), url: checkoutUrl ?? 'https://www.aytamaliraq.com/cart/', allowSiteNavigation: _isSlideDestination, onPageNotFound: () {
+    Expanded(child: _CheckoutContent(key: ValueKey('$checkoutUrl/$_isSlideDestination'), url: checkoutUrl ?? 'https://www.aytamaliraq.com/cart/', allowSiteNavigation: _isSlideDestination, onReturnToApp: () {
+      if (!mounted) return;
+      setState(() { checkoutUrl = null; _isSlideDestination = false; _cartRefreshKey++; });
+      go(0);
+    }, onPageNotFound: () {
       if (!mounted || !_isSlideDestination) return;
       setState(() { checkoutUrl = null; _isSlideDestination = false; });
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر العثور على الصفحة أو الخبر')));
