@@ -512,7 +512,7 @@ class _CheckoutContentState extends State<_CheckoutContent> {
     style.id = 'altaawun-app-checkout-style';
     style.textContent = [
       'header.site-header, #masthead, .site-header, .elementor-location-header,',
-      'a.cart-handler, .cart-box.woocommerce,',
+      '#aa-mobile-cart, #aa-mobile-cart-count, a.cart-handler, .cart-box.woocommerce,',
       'footer, footer.site-footer, #colophon, .site-footer, .elementor-location-footer,',
       '#footer, .footer, .footer-area, .footer-main, .footer-bottom, .site-footer-wrap,',
       '.elementor-widget-social-icons, .social-icons, .footer-social,',
