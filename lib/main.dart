@@ -471,6 +471,7 @@ class _CheckoutContentState extends State<_CheckoutContent> {
         onPageFinished: (url) {
           final uri = Uri.tryParse(url);
           if (uri != null && (uri.host == 'www.aytamaliraq.com' || uri.host == 'aytamaliraq.com')) {
+            controller.runJavaScript(_hideDuplicateCartScript);
             if (widget.allowSiteNavigation) {
               controller.runJavaScript(_slideDetailDisplayScript);
             } else {
@@ -502,6 +503,21 @@ class _CheckoutContentState extends State<_CheckoutContent> {
       'img, video, iframe {max-width:100%!important;}'
     ].join(' ');
     document.head.appendChild(style);
+  })();''';
+
+  static const _hideDuplicateCartScript = r'''(function(){
+    function hide(){
+      document.querySelectorAll('#aa-mobile-cart, #aa-mobile-cart-count').forEach(function(el){
+        if(el.style.getPropertyValue('display') !== 'none' || el.style.getPropertyPriority('display') !== 'important'){
+          el.style.setProperty('display','none','important');
+        }
+      });
+    }
+    hide();
+    if(!window.__altaawunHideCart){
+      window.__altaawunHideCart = new MutationObserver(hide);
+      window.__altaawunHideCart.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['style','id']});
+    }
   })();''';
 
   static const _appCheckoutDisplayScript = r'''(function(){
