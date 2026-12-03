@@ -2370,8 +2370,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
                         icon: Badge(
                           isLabelVisible: _cartCount != null && _cartCount! > 0,
                           label: Text((_cartCount ?? 0).toString()),
-                          child: const Icon(Icons.volunteer_activism,
-                            color: Color(0xFF075C39)),
+                          child: const _TakafolIcon(),
                         ),
                       ),
                     Builder(builder: (menuContext) => IconButton(
@@ -2395,7 +2394,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
       foregroundColor: deepGreen,
       leading: Builder(builder: (context) => IconButton(icon: const Icon(Icons.menu), onPressed: () => Scaffold.of(context).openDrawer())),
       titleSpacing: 0,
-      title: page == 0 ? const Column(mainAxisSize: MainAxisSize.min, children: [
+      title: checkoutUrl != null && !_isSlideDestination && (Uri.tryParse(checkoutUrl!)?.path.contains('/cart') ?? false) ? const Text('بيت التكافل') : page == 0 ? const Column(mainAxisSize: MainAxisSize.min, children: [
         // Keep emblem at its intended size; shrink text only if necessary.
         _Emblem(size: 86),
         SizedBox(height: 3),
@@ -2410,7 +2409,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
         icon: Badge(
           isLabelVisible: _cartCount != null && _cartCount! > 0,
           label: Text((_cartCount ?? 0).toString()),
-          child: const Icon(Icons.volunteer_activism, color: green),
+          child: const _TakafolIcon(),
         ),
       )],
     ),
@@ -3067,4 +3066,13 @@ class _CategoryAddFieldState extends State<_CategoryAddField> {
       label: const Text('إضافة'),
     ),
   ]);
+}
+class _TakafolIcon extends StatelessWidget {
+  const _TakafolIcon();
+  @override
+  Widget build(BuildContext context) => const SizedBox(width: 30, height: 30, child: Stack(alignment: Alignment.center, children: [
+    Positioned(top: 0, child: Icon(Icons.favorite, size: 16, color: Color(0xFF075C39))),
+    Positioned(left: 0, bottom: 0, child: Icon(Icons.back_hand_outlined, size: 16, color: Color(0xFF075C39))),
+    Positioned(right: 0, bottom: 0, child: Icon(Icons.back_hand_outlined, size: 16, color: Color(0xFF075C39))),
+  ]));
 }
