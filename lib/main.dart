@@ -1207,6 +1207,8 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
   }
 
   String? _notificationDestination(Map<String, dynamic> data) {
+    final postId = int.tryParse((data['post_id'] ?? data['postId'] ?? '').toString());
+    if (postId != null && postId > 0) return 'https://www.aytamaliraq.com/?p=$postId';
     for (final key in const ['url', 'link', 'post_url', 'permalink', 'target_url', 'deeplink']) {
       final raw = (data[key] ?? '').toString().trim();
       if (raw.isEmpty) continue;
@@ -1334,12 +1336,12 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
   void _openNotificationUrl(String url) {
     if (!_validNewsUrl(url) || !mounted) return;
     // WP posts open in the native detail screen; other HTTPS links in-app.
-    unawaited(_openSlideUrl(url));
+    unawaited(_openSlideUrl(url, fromNotification: true));
   }
 
   // Open a slider destination as its actual content, not the news index.
   // WordPress posts use the native detail view; other site pages stay in-app.
-  Future<void> _openSlideUrl(String url) async {
+  Future<void> _openSlideUrl(String url, {bool fromNotification = false}) async {
     final input = url.trim();
     final original = Uri.tryParse(input.startsWith('www.') ? 'https://$input' : input);
     if (original == null || !['http', 'https'].contains(original.scheme) ||
@@ -1384,6 +1386,17 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
       }
     }
     if (!mounted) return;
+    if (fromNotification && !_isPaymentUrl(uri.toString())) {
+      // Keep the fallback article free of the duplicated website chrome.
+      setState(() {
+        page = 2;
+        selectedItem = null;
+        wpSelectedCategory = null;
+        checkoutUrl = uri.toString();
+        _isSlideDestination = false;
+      });
+      return;
+    }
     // Custom WordPress content types may not be exposed by the standard
     // posts/pages endpoints. Show the linked content in a focused in-app view.
     setState(() {
