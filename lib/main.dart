@@ -2404,7 +2404,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
         FittedBox(fit: BoxFit.scaleDown, child: Text('مدرسة الأيتام وكفالتهم',
           maxLines: 1, style: TextStyle(fontSize: 12))),
       ]) : Text(names[page], style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
-      actions: [if (defaultTargetPlatform != TargetPlatform.iOS) IconButton(
+      actions: [IconButton(tooltip: 'الإشعارات', icon: _inboxIcon(), onPressed: _showInbox), if (defaultTargetPlatform != TargetPlatform.iOS) IconButton(
         tooltip: 'سلة الكفالات والتبرعات',
         onPressed: _openCart,
         icon: Badge(
