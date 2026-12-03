@@ -614,7 +614,15 @@ class _CheckoutContentState extends State<_CheckoutContent> {
       '.woocommerce-breadcrumb, .scroll-to-top, .back-to-top, .page-title, .entry-title, .wp-block-post-title, .site-branding, .site-logo, .custom-logo-link, .main-header, .header-wrapper, .mobile-header, .td-header-wrap, .td-header-mobile-wrap, .breadcrumb, .breadcrumbs, [id*="mobile-cart"], [class*="mobile-cart"] {display:none!important;}',
       'body {overflow-x:hidden!important;margin:0!important;}',
       '.cart-empty,.wc-block-cart__empty-cart__title {font-size:20px!important;line-height:1.6!important;}',
-      '.site-content, .content-area, main, .woocommerce {max-width:100%!important;}'
+      '.site-content, .content-area, main, .woocommerce {max-width:100%!important;}',
+      '.woocommerce-checkout .wc-block-components-text-input, .woocommerce-checkout .wc-block-components-combobox, .woocommerce-checkout .wc-block-components-select {position:relative!important;padding-top:24px!important;margin-top:12px!important;min-width:0!important;}',
+      '.woocommerce-checkout .wc-block-components-text-input label, .woocommerce-checkout .wc-block-components-combobox label, .woocommerce-checkout .wc-block-components-select label {position:absolute!important;top:0!important;inset-inline-start:0!important;inset-inline-end:auto!important;transform:none!important;font-size:13px!important;line-height:20px!important;margin:0!important;max-width:100%!important;white-space:normal!important;color:#075C39!important;}',
+      '.woocommerce-checkout .wc-block-components-text-input input, .woocommerce-checkout .wc-block-components-combobox input, .woocommerce-checkout .wc-block-components-select select {box-sizing:border-box!important;width:100%!important;min-height:48px!important;height:auto!important;padding:12px 14px!important;font-size:16px!important;line-height:1.5!important;text-align:start!important;}',
+      '.woocommerce-checkout .wc-block-components-select select {padding-inline-end:38px!important;}',
+      '.woocommerce-checkout .wc-block-components-select__container {position:relative!important;}',
+      '.woocommerce-checkout .wc-block-components-select__container label {top:-24px!important;}',
+      '.woocommerce-checkout .wc-block-components-address-form {column-gap:12px!important;}',
+      '.woocommerce-checkout .wc-block-components-title {font-size:20px!important;line-height:1.5!important;}'
     ].join(' ');
     document.head.appendChild(style);
   })();''';
