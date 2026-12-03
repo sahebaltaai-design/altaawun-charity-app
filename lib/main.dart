@@ -1767,6 +1767,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
       setState(() { checkoutUrl = null; _isSlideDestination = false; });
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر العثور على الصفحة أو الخبر')));
     }, onCartCount: (count) {
+      if (_badgeAccountToken != null) { unawaited(_refreshAccountBadge()); return; }
       if (mounted && _cartCount != count) setState(() => _cartCount = count);
     })),
   ]);
@@ -2452,7 +2453,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
       foregroundColor: deepGreen,
       leading: Builder(builder: (context) => IconButton(icon: const Icon(Icons.menu), onPressed: () => Scaffold.of(context).openDrawer())),
       titleSpacing: 0,
-      title: checkoutUrl != null && !_isSlideDestination && (Uri.tryParse(checkoutUrl!)?.path.contains('/cart') ?? false) ? const Text('بيت التكافل') : page == 0 ? const Column(mainAxisSize: MainAxisSize.min, children: [
+      title: checkoutUrl != null && !_isSlideDestination && (Uri.tryParse(checkoutUrl!)?.path.contains('/checkout') ?? false) ? const Text('إتمام الطلب') : checkoutUrl != null && !_isSlideDestination && (Uri.tryParse(checkoutUrl!)?.path.contains('/cart') ?? false) ? const Text('بيت التكافل') : page == 0 ? const Column(mainAxisSize: MainAxisSize.min, children: [
         // Keep emblem at its intended size; shrink text only if necessary.
         _Emblem(size: 86),
         SizedBox(height: 3),
