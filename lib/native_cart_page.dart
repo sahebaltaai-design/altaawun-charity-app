@@ -86,8 +86,8 @@ class _NativeCartPageState extends State<NativeCartPage> {
                 Card(child: ListTile(
                   leading: (row['image'] ?? '').toString().startsWith('https://')
                       ? Image.network(row['image'].toString(), width: 56, height: 56, fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => const Icon(Icons.volunteer_activism, color: Color(0xFF075C39)))
-                      : const Icon(Icons.volunteer_activism, color: Color(0xFF075C39)),
+                          errorBuilder: (_, __, ___) => const _TakafolIcon())
+                      : const _TakafolIcon(),
                   title: Text((row['name'] ?? '').toString()),
                   trailing: PopupMenuButton<String>(
                     enabled: !busy && data['offline_snapshot'] != true,
@@ -105,7 +105,7 @@ class _NativeCartPageState extends State<NativeCartPage> {
             if (canTotal)
               ListTile(title: const Text('المجموع التقديري قبل الرسوم والخصومات'),
                 trailing: Text('${_amount(totals.fold<double>(0, (sum, n) => sum + (n ?? 0)))} ${currencies.first ?? ""}')),
-            if (rows.isNotEmpty && data['offline_snapshot'] != true)
+            if (canTotal && data['offline_snapshot'] != true)
               FilledButton(onPressed: busy ? null : () => Navigator.pop(context, true),
                 child: const Text('متابعة إلى الدفع')),
           ]);
@@ -113,4 +113,37 @@ class _NativeCartPageState extends State<NativeCartPage> {
       ),
     ),
   );
+}
+
+class _TakafolIcon extends StatelessWidget {
+  const _TakafolIcon();
+  @override
+  Widget build(BuildContext context) => const CustomPaint(
+    size: Size(30, 30), painter: _TakafolPainter(),
+  );
+}
+
+class _TakafolPainter extends CustomPainter {
+  const _TakafolPainter();
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 32, size.height / 32);
+    final heart = Path()..moveTo(16,17)
+      ..cubicTo(13,14,7,10,9,6)..relativeCubicTo(2,-4,6,-2,7,0)
+      ..relativeCubicTo(2,-3,6,-4,8,0)..relativeCubicTo(2,4,-5,9,-8,11)..close();
+    canvas.drawPath(heart, Paint()..color = const Color(0xFF075C39));
+    final hands = Path()..moveTo(3,14)..relativeLineTo(0,7)..relativeLineTo(8,7)
+      ..relativeLineTo(4,0)..relativeLineTo(0,-7)..relativeLineTo(-6,-5)
+      ..relativeCubicTo(-2,-1,-3,1,-2,3)..relativeLineTo(4,4)
+      ..moveTo(29,14)..relativeLineTo(0,7)..relativeLineTo(-8,7)
+      ..relativeLineTo(-4,0)..relativeLineTo(0,-7)..relativeLineTo(6,-5)
+      ..relativeCubicTo(2,-1,3,1,2,3)..relativeLineTo(-4,4);
+    canvas.drawPath(hands, Paint()..color = const Color(0xFF075C39)
+      ..style = PaintingStyle.stroke..strokeWidth = 1.8
+      ..strokeCap = StrokeCap.round..strokeJoin = StrokeJoin.round);
+    canvas.restore();
+  }
+  @override
+  bool shouldRepaint(covariant _TakafolPainter oldDelegate) => false;
 }
