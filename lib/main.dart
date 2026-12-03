@@ -511,7 +511,7 @@ class _CheckoutContentState extends State<_CheckoutContent> {
       '.elementor-widget-social-icons, .social-icons, .footer-social,',
       '.site-info, .footer-widgets, .ast-footer-wrap, .site-below-footer-wrap,',
       '.sidebar, #secondary, .widget-area, .related.products, .up-sells,',
-      '.woocommerce-breadcrumb, .scroll-to-top, .back-to-top {display:none!important;}',
+      '.woocommerce-breadcrumb, .scroll-to-top, .back-to-top, .page-title, .entry-title, .wp-block-post-title, .site-branding, .site-logo, .custom-logo-link {display:none!important;}',
       'body {overflow-x:hidden!important;}',
       '.site-content, .content-area, main, .woocommerce {max-width:100%!important;}'
     ].join(' ');
@@ -2234,7 +2234,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
 
   void _openCart() {
     if (defaultTargetPlatform == TargetPlatform.iOS) return;
-    setState(() { checkoutUrl = 'https://www.aytamaliraq.com/cart/'; _cartRefreshKey++; });
+    setState(() { checkoutUrl = 'https://www.aytamaliraq.com/cart/'; _isSlideDestination = false; _cartRefreshKey++; });
   }
 
   void _openQuickDonation() {
@@ -2370,7 +2370,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
                         icon: Badge(
                           isLabelVisible: _cartCount != null && _cartCount! > 0,
                           label: Text((_cartCount ?? 0).toString()),
-                          child: const Icon(Icons.volunteer_activism_outlined,
+                          child: const Icon(Icons.volunteer_activism,
                             color: Color(0xFF075C39)),
                         ),
                       ),
@@ -2410,7 +2410,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
         icon: Badge(
           isLabelVisible: _cartCount != null && _cartCount! > 0,
           label: Text((_cartCount ?? 0).toString()),
-          child: const Icon(Icons.volunteer_activism_outlined, color: green),
+          child: const Icon(Icons.volunteer_activism, color: green),
         ),
       )],
     ),
