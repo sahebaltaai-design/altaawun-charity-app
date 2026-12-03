@@ -500,7 +500,7 @@ class _CheckoutContentState extends State<_CheckoutContent> {
 
   static const _appCheckoutDisplayScript = r'''(function(){
     var path = location.pathname.toLowerCase();
-    if (!(path.includes('/cart') || path.includes('/checkout') || path.includes('/order-pay'))) return;
+    // This script is invoked only for the restricted checkout WebView, including account bridge redirects.
     if (document.getElementById('altaawun-app-checkout-style')) return;
     var style = document.createElement('style');
     style.id = 'altaawun-app-checkout-style';
@@ -511,8 +511,9 @@ class _CheckoutContentState extends State<_CheckoutContent> {
       '.elementor-widget-social-icons, .social-icons, .footer-social,',
       '.site-info, .footer-widgets, .ast-footer-wrap, .site-below-footer-wrap,',
       '.sidebar, #secondary, .widget-area, .related.products, .up-sells,',
-      '.woocommerce-breadcrumb, .scroll-to-top, .back-to-top, .page-title, .entry-title, .wp-block-post-title, .site-branding, .site-logo, .custom-logo-link {display:none!important;}',
-      'body {overflow-x:hidden!important;}',
+      '.woocommerce-breadcrumb, .scroll-to-top, .back-to-top, .page-title, .entry-title, .wp-block-post-title, .site-branding, .site-logo, .custom-logo-link, .main-header, .header-wrapper, .mobile-header, .td-header-wrap, .td-header-mobile-wrap, .breadcrumb, .breadcrumbs, [id*="mobile-cart"], [class*="mobile-cart"] {display:none!important;}',
+      'body {overflow-x:hidden!important;margin:0!important;}',
+      '.cart-empty,.wc-block-cart__empty-cart__title {font-size:20px!important;line-height:1.6!important;}',
       '.site-content, .content-area, main, .woocommerce {max-width:100%!important;}'
     ].join(' ');
     document.head.appendChild(style);
