@@ -524,6 +524,11 @@ class _CheckoutContentState extends State<_CheckoutContent> {
     var style=document.createElement('style');
     style.textContent='#aa-mobile-cart,#aa-mobile-cart-count,a.cart-handler,.cart-box.woocommerce{display:none!important}';
     document.head.appendChild(style);
+    function removeDuplicate(){
+      document.querySelectorAll('#aa-mobile-cart,#aa-mobile-cart-count').forEach(function(el){el.style.setProperty('display','none','important');});
+    }
+    removeDuplicate();
+    new MutationObserver(removeDuplicate).observe(document.body,{childList:true,subtree:true});
   })();''';
 
   static const _cartWatcherScript = r'''(function(){
@@ -3088,9 +3093,32 @@ class _CategoryAddFieldState extends State<_CategoryAddField> {
 class _TakafolIcon extends StatelessWidget {
   const _TakafolIcon();
   @override
-  Widget build(BuildContext context) => const SizedBox(width: 30, height: 30, child: Stack(alignment: Alignment.center, children: [
-    Positioned(top: 0, child: Icon(Icons.favorite, size: 16, color: Color(0xFF075C39))),
-    Positioned(left: 0, bottom: 0, child: Icon(Icons.back_hand_outlined, size: 16, color: Color(0xFF075C39))),
-    Positioned(right: 0, bottom: 0, child: Icon(Icons.back_hand_outlined, size: 16, color: Color(0xFF075C39))),
-  ]));
+  Widget build(BuildContext context) => const CustomPaint(
+    size: Size(30, 30), painter: _TakafolPainter(),
+  );
+}
+
+class _TakafolPainter extends CustomPainter {
+  const _TakafolPainter();
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 32, size.height / 32);
+    final heart = Path()..moveTo(16,17)
+      ..cubicTo(13,14,7,10,9,6)..relativeCubicTo(2,-4,6,-2,7,0)
+      ..relativeCubicTo(2,-3,6,-4,8,0)..relativeCubicTo(2,4,-5,9,-8,11)..close();
+    canvas.drawPath(heart, Paint()..color = const Color(0xFF075C39));
+    final hands = Path()..moveTo(3,14)..relativeLineTo(0,7)..relativeLineTo(8,7)
+      ..relativeLineTo(4,0)..relativeLineTo(0,-7)..relativeLineTo(-6,-5)
+      ..relativeCubicTo(-2,-1,-3,1,-2,3)..relativeLineTo(4,4)
+      ..moveTo(29,14)..relativeLineTo(0,7)..relativeLineTo(-8,7)
+      ..relativeLineTo(-4,0)..relativeLineTo(0,-7)..relativeLineTo(6,-5)
+      ..relativeCubicTo(2,-1,3,1,2,3)..relativeLineTo(-4,4);
+    canvas.drawPath(hands, Paint()..color = const Color(0xFF075C39)
+      ..style = PaintingStyle.stroke..strokeWidth = 1.8
+      ..strokeCap = StrokeCap.round..strokeJoin = StrokeJoin.round);
+    canvas.restore();
+  }
+  @override
+  bool shouldRepaint(covariant _TakafolPainter oldDelegate) => false;
 }
