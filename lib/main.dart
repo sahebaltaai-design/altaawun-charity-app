@@ -855,6 +855,36 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
   }
 
   int? _cartCount;
+  String? _badgeAccountToken;
+  int _badgeRequest = 0;
+  Future<void> _refreshAccountBadge() async {
+    final request = ++_badgeRequest;
+    try {
+      const storage = FlutterSecureStorage();
+      final token = await storage.read(key: 'altaawun_token');
+      if (!mounted || request != _badgeRequest) return;
+      if (token != _badgeAccountToken) {
+        setState(() { _badgeAccountToken = token; _cartCount = null; });
+      }
+      if (token == null || token.isEmpty) return;
+      final cached = await storage.read(key: 'altaawun_account_cart_snapshot_v1');
+      if (cached != null && _cartCount == null) {
+        final data = jsonDecode(cached);
+        if (data is Map && data['session'] == token && data['cart'] is Map && data['cart']['items'] is List && mounted && request == _badgeRequest) {
+          setState(() => _cartCount = (data['cart']['items'] as List).length);
+        }
+      }
+      final response = await http.get(Uri.parse('https://www.aytamaliraq.com/wp-json/altaawun-native/v1/cart'),
+        headers: {'Authorization': 'Bearer $token'}).timeout(const Duration(seconds: 10));
+      if (!mounted || request != _badgeRequest || await storage.read(key: 'altaawun_token') != token) return;
+      if (!mounted || request != _badgeRequest || response.statusCode != 200) return;
+      final data = jsonDecode(response.body);
+      if (data is Map && data['items'] is List) {
+        setState(() => _cartCount = (data['items'] as List).length);
+        await storage.write(key: 'altaawun_account_cart_snapshot_v1', value: jsonEncode({'session': token, 'cart': data}));
+      }
+    } catch (_) {}
+  }
   int _cartRefreshKey = 0;
   String? _fcmToken;
   String _notificationTone = 'managed';
@@ -1882,6 +1912,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
   void initState() {
     super.initState();
     unawaited(_refreshInbox());
+    unawaited(_refreshAccountBadge());
     _loadAppSlides();
     _loadCategorySettings();
     _restoreRemoteTiles();
@@ -2248,6 +2279,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
         builder: (_) => const NativeCartPage(),
       ));
       if (!mounted) return;
+      unawaited(_refreshAccountBadge());
       setState(() {
         _cartRefreshKey++;
         if (checkout == true) {
@@ -2305,7 +2337,9 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
     ],
   );
 
-  void go(int value) => setState(() {
+  void go(int value) {
+    unawaited(_refreshAccountBadge());
+    setState(() {
     page = value;
     customPage = null;
     wpSelectedCategory = null;
@@ -2314,6 +2348,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
     _isSlideDestination = false;
     _quickDonationOpen = false;
   });
+  }
   @override
   Widget build(BuildContext context) => Scaffold(
     // Only the homepage header uses the approved horizontal arrangement.
@@ -2472,7 +2507,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
       ]),
       // Separate same-origin cart reader: initialise the badge when the app starts,
       // even if the customer has not opened the visible WooCommerce checkout.
-      if (defaultTargetPlatform != TargetPlatform.iOS) Offstage(
+      if (defaultTargetPlatform != TargetPlatform.iOS && _badgeAccountToken == null) Offstage(
         offstage: true,
         child: SizedBox(width: 1, height: 1,
           child: _CheckoutContent(
