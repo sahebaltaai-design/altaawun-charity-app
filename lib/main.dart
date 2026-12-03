@@ -1,3 +1,4 @@
+import 'native_cart_page.dart';
 import 'app_update_service.dart';
 import 'splash_remote_config.dart';
 import 'quick_donation_widget.dart';
@@ -2233,9 +2234,25 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
     ));
   }
 
-  void _openCart() {
+  Future<void> _openCart() async {
     if (defaultTargetPlatform == TargetPlatform.iOS) return;
-    setState(() { checkoutUrl = 'https://www.aytamaliraq.com/cart/'; _isSlideDestination = false; _cartRefreshKey++; });
+    final token = await const FlutterSecureStorage().read(key: 'altaawun_token');
+    if (!mounted) return;
+    if (token != null && token.isNotEmpty) {
+      final checkout = await Navigator.of(context).push<bool>(MaterialPageRoute(
+        builder: (_) => const NativeCartPage(),
+      ));
+      if (!mounted) return;
+      setState(() {
+        _cartRefreshKey++;
+        if (checkout == true) {
+          checkoutUrl = 'https://www.aytamaliraq.com/checkout/';
+          _isSlideDestination = false;
+        }
+      });
+    } else {
+      setState(() { checkoutUrl = 'https://www.aytamaliraq.com/cart/'; _isSlideDestination = false; _cartRefreshKey++; });
+    }
   }
 
   void _openQuickDonation() {
