@@ -453,17 +453,15 @@ class _AccountState extends State<CharityAccountPage> {
         subtitle: Text('التاريخ: ' + (order['date']?.toString() ?? '') + ' | الحالة: ' + (order['status']?.toString() ?? '')),
         trailing: Text((order['total']?.toString() ?? '') + ' ' + (order['currency']?.toString() ?? '')))),
       OutlinedButton.icon(onPressed: busy ? null : logout, icon: const Icon(Icons.logout), label: const Text('تسجيل الخروج')),
-      if (Platform.isIOS) ...[
       const SizedBox(height: 10),
       TextButton.icon(
         onPressed: busy ? null : deleteAccount,
         icon: const Icon(Icons.delete_forever_outlined, color: Colors.red),
         label: const Text('حذف حسابي نهائيًا', style: TextStyle(color: Colors.red)),
       ),
-      OutlinedButton.icon(onPressed: busy ? null : checkDeletionEligibility,
+      if (Platform.isIOS) OutlinedButton.icon(onPressed: busy ? null : checkDeletionEligibility,
         icon: const Icon(Icons.verified_user_outlined),
         label: const Text('فحص صلاحية حذف الحساب (دون حذف)')),
-      ],
     ] else ...[
       Text(mode == 'register' ? 'إنشاء حساب جديد' : mode == 'verify' ? 'تأكيد البريد الإلكتروني' : mode == 'forgot' ? 'استعادة كلمة المرور' : 'تسجيل الدخول',
         textAlign: TextAlign.center, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
