@@ -554,10 +554,14 @@ class _CheckoutContentState extends State<_CheckoutContent> {
     clearTimeout(pending);
     pending=setTimeout(function(){
       var current = parse(document);
+      if (/\/checkout\/?$/.test(location.pathname)) {
+        var items = document.querySelectorAll('.wc-block-components-order-summary-item');
+        if (items.length) { report(items.length); return; }
+      }
       if(/\/cart\/?($|[?#])/.test(location.pathname) && current !== null){report(current);return;}
-      fetch('/cart/?altaawun_cart_count=1',{credentials:'same-origin',cache:'no-store'})
-        .then(function(r){if(!r.ok)throw Error('cart');return r.text();})
-        .then(function(html){report(parse(new DOMParser().parseFromString(html,'text/html')));})
+      fetch('/?wc-ajax=altaawun_contribution_count',{credentials:'same-origin',cache:'no-store'})
+        .then(function(r){if(!r.ok)throw Error('cart');return r.json();})
+        .then(function(data){var n=Number(data.count ?? data.data?.count);if(Number.isInteger(n))report(n);})
         .catch(function(){});
     },600);
   }
