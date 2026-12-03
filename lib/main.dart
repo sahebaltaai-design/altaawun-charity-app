@@ -19,6 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -2230,6 +2231,27 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
     setState(() { checkoutUrl = 'https://www.aytamaliraq.com/cart/'; _cartRefreshKey++; });
   }
 
+  Future<void> _openIosDonationSite() async {
+    // Apple Guideline 3.2.2(iv): until nonprofit approval and Apple Pay are
+    // configured, donations are completed outside the iOS app in Safari.
+    // Use the charity's verified public WooCommerce donation catalogue.
+    final uri = Uri.parse('https://www.aytamaliraq.com/shop/');
+    try {
+      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!opened && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('تعذر فتح موقع الجمعية للتبرع. حاول مرة أخرى.'),
+        ));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('تعذر فتح Safari. تحقق من الاتصال بالإنترنت.'),
+        ));
+      }
+    }
+  }
+
   void _openQuickDonation() {
     if (defaultTargetPlatform == TargetPlatform.iOS) return;
     setState(() {
@@ -2534,13 +2556,14 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
       )),
     ])))),
-    if (defaultTargetPlatform != TargetPlatform.iOS)
-      Padding(
+    Padding(
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 2),
         child: SizedBox(
           width: double.infinity,
           child: FilledButton.icon(
-            onPressed: _openQuickDonation,
+            onPressed: defaultTargetPlatform == TargetPlatform.iOS
+                ? _openIosDonationSite
+                : _openQuickDonation,
             icon: const Icon(Icons.volunteer_activism_outlined, size: 25),
             label: const Padding(
               padding: EdgeInsets.symmetric(vertical: 11),
@@ -2968,6 +2991,12 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
       ] else if (page == 3) ...[
         if (defaultTargetPlatform == TargetPlatform.iOS) ...[
           const _IosDonationInformation(),
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            onPressed: _openIosDonationSite,
+            icon: const Icon(Icons.open_in_browser),
+            label: const Text('تبرع الآن — عبر موقع الجمعية'),
+          ),
         ] else ...[
           FilledButton.icon(
             onPressed: _openQuickDonation,
@@ -3011,7 +3040,7 @@ class _IosDonationInformation extends StatelessWidget {
       Text('تعمل جمعية التعاون الخيرية على دعم الأيتام والتعليم والمبادرات الإنسانية.',
         textAlign: TextAlign.center, style: TextStyle(fontSize: 16, height: 1.7)),
       SizedBox(height: 12),
-      Text('خدمة التبرع الإلكتروني غير متاحة حاليًا عبر تطبيق iPhone. يمكن متابعة أخبار الجمعية وأنشطتها من الأقسام الأخرى.',
+      Text('للتبرع عبر iPhone، اضغط على زر «تبرع الآن» لفتح موقع الجمعية الرسمي في Safari وإكمال التبرع خارج التطبيق.',
         textAlign: TextAlign.center, style: TextStyle(fontSize: 14, height: 1.7)),
     ],
   );
