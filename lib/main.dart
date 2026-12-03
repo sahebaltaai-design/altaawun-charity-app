@@ -353,7 +353,9 @@ class _CheckoutContent extends StatefulWidget {
   final ValueChanged<int> onCartCount;
   final bool allowSiteNavigation;
   final VoidCallback? onPageNotFound;
-  const _CheckoutContent({super.key, required this.url, required this.onCartCount, this.allowSiteNavigation = false, this.onPageNotFound});
+  final VoidCallback? onReturnHome;
+  final ValueChanged<bool>? onPaymentResult;
+  const _CheckoutContent({super.key, required this.url, required this.onCartCount, this.allowSiteNavigation = false, this.onPageNotFound, this.onReturnHome, this.onPaymentResult});
   @override
   State<_CheckoutContent> createState() => _CheckoutContentState();
 }
@@ -473,6 +475,14 @@ class _CheckoutContentState extends State<_CheckoutContent> {
       ..addJavaScriptChannel('AltaawunLocation', onMessageReceived: (message) {
         _checkoutLocation(message.message);
       })
+      ..addJavaScriptChannel('AltaawunPaymentResult', onMessageReceived: (message) async {
+        final uri = Uri.tryParse(await controller.currentUrl() ?? '');
+        if (!mounted || uri == null || uri.scheme != 'https' ||
+            !const ['aytamaliraq.com', 'www.aytamaliraq.com'].contains(uri.host) ||
+            !(uri.queryParameters.containsKey('azc_return') || uri.path.startsWith('/wp-json/altaawun-zaincash/v1/redirect'))) return;
+        if (message.message == 'shown') widget.onPaymentResult?.call(true);
+        if (message.message == 'home') widget.onReturnHome?.call();
+      })
       ..addJavaScriptChannel('AltaawunCart', onMessageReceived: (message) {
         final count = int.tryParse(message.message);
         if (count != null && count >= 0 && mounted) widget.onCartCount(count);
@@ -544,6 +554,9 @@ class _CheckoutContentState extends State<_CheckoutContent> {
               controller.runJavaScript(_hideDuplicateCartScript);
               controller.runJavaScript(_appCheckoutDisplayScript);
               _installCheckoutLocation(url);
+              if (uri.queryParameters.containsKey('azc_return') || uri.path.startsWith('/wp-json/altaawun-zaincash/v1/redirect')) {
+                controller.runJavaScript(_paymentReturnScript);
+              }
             }
           }
         },
@@ -553,6 +566,19 @@ class _CheckoutContentState extends State<_CheckoutContent> {
   }
   // Remove unrelated site chrome only while the embedded cart/checkout is open.
   // Keep WooCommerce forms, payment gateways, and order details untouched.
+  static const _paymentReturnScript = r'''(function(){
+    var links = document.querySelectorAll('a,button');
+    for(var i=0;i<links.length;i++){
+      var el=links[i];
+      if(el.textContent.trim() !== 'العودة إلى موقع الجمعية') continue;
+      el.textContent='العودة إلى الرئيسية';
+      el.addEventListener('click',function(e){
+        e.preventDefault(); e.stopImmediatePropagation();
+        AltaawunPaymentResult.postMessage('home');
+      },true);
+      AltaawunPaymentResult.postMessage('shown');
+    }
+  })();''';
   static const _slideDetailDisplayScript = r'''(function(){
     if(document.getElementById('altaawun-slide-detail-style')) return;
     var style=document.createElement('style');
@@ -1836,10 +1862,17 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
     ]);
   }
 
+  bool _showingPaymentResult = false;
   Widget _inAppCheckout() => Column(children: [
-    TextButton.icon(onPressed: () => setState(() => checkoutUrl = null),
-      icon: const Icon(Icons.arrow_forward), label: const Text('العودة إلى التطبيق')),
-    Expanded(child: _CheckoutContent(key: ValueKey('$checkoutUrl/$_isSlideDestination'), url: checkoutUrl ?? 'https://www.aytamaliraq.com/cart/', allowSiteNavigation: _isSlideDestination, onPageNotFound: () {
+    if (!_showingPaymentResult) TextButton.icon(onPressed: () => setState(() => checkoutUrl = null),
+      icon: const Icon(Icons.arrow_forward), label: const Text('رجوع')),
+    Expanded(child: _CheckoutContent(key: ValueKey('$checkoutUrl/$_isSlideDestination'), url: checkoutUrl ?? 'https://www.aytamaliraq.com/cart/', allowSiteNavigation: _isSlideDestination, onPaymentResult: (shown) {
+      if (mounted) setState(() => _showingPaymentResult = shown);
+    }, onReturnHome: () {
+      if (!mounted) return;
+      setState(() { _showingPaymentResult = false; _cartRefreshKey++; });
+      go(0);
+    }, onPageNotFound: () {
       if (!mounted || !_isSlideDestination) return;
       setState(() { checkoutUrl = null; _isSlideDestination = false; });
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر العثور على الصفحة أو الخبر')));
@@ -2419,6 +2452,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
     unawaited(_refreshAccountBadge());
     setState(() {
     page = value;
+    _showingPaymentResult = false;
     customPage = null;
     wpSelectedCategory = null;
     selectedItem = null;
