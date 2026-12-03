@@ -105,7 +105,9 @@ class _NativeCartPageState extends State<NativeCartPage> {
             if (canTotal)
               ListTile(title: const Text('المجموع التقديري قبل الرسوم والخصومات'),
                 trailing: Text('${_amount(totals.fold<double>(0, (sum, n) => sum + (n ?? 0)))} ${currencies.first ?? ""}')),
-            const Text('الدفع غير متاح في هذه الواجهة بعد.'),
+            if (rows.isNotEmpty && data['offline_snapshot'] != true)
+              FilledButton(onPressed: busy ? null : () => Navigator.pop(context, true),
+                child: const Text('متابعة إلى الدفع')),
           ]);
         },
       ),
