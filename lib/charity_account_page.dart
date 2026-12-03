@@ -1,8 +1,15 @@
 import 'dart:convert';
-import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+class AccountApiException implements Exception {
+  final int status;
+  final String message;
+  const AccountApiException(this.status, this.message);
+  @override
+  String toString() => message;
+}
 
 class CharityAccountPage extends StatefulWidget {
   final int? cartCount;
@@ -21,7 +28,7 @@ class _AccountState extends State<CharityAccountPage> {
   final name = TextEditingController();
   final surname = TextEditingController();
   final phone = TextEditingController();
-  final country = TextEditingController(text: 'IQ');
+  final country = TextEditingController();
   final province = TextEditingController();
   final city = TextEditingController();
   final address = TextEditingController();
@@ -35,7 +42,7 @@ class _AccountState extends State<CharityAccountPage> {
   bool busy = false;
 
   @override
-  void initState() { super.initState(); restore(); }
+  void initState() { super.initState(); country.text = WidgetsBinding.instance.platformDispatcher.locale.countryCode?.toUpperCase() ?? ''; restore(); }
   @override
   void dispose() { email.dispose(); password.dispose(); passwordConfirm.dispose(); name.dispose(); surname.dispose(); phone.dispose(); country.dispose(); province.dispose(); city.dispose(); address.dispose(); code.dispose(); super.dispose(); }
 
@@ -71,7 +78,7 @@ class _AccountState extends State<CharityAccountPage> {
         'protected_account': 'لا يمكن حذف حساب الإدارة من التطبيق',
         'account_delete_failed': 'تعذر حذف الحساب؛ حاول مرة أخرى',
       };
-      throw Exception(messages[code] ?? 'فشل الاتصال: ' + response.statusCode.toString());
+      throw AccountApiException(response.statusCode, messages[code] ?? 'فشل الاتصال: ' + response.statusCode.toString());
     }
     if (decoded is! Map) throw Exception('استجابة غير متوقعة');
     return Map<String, dynamic>.from(decoded);
@@ -85,7 +92,16 @@ class _AccountState extends State<CharityAccountPage> {
       final result = await api('me', bearer: saved);
       if (mounted) setState(() { token = saved; user = Map<String, dynamic>.from(result['user'] as Map); });
       await loadOrders();
-    } catch (_) { await storage.delete(key: 'altaawun_token'); }
+     } catch (e) {
+      if (await storage.read(key: 'altaawun_token') == saved) {
+        if (e is AccountApiException && (e.status == 401 || e.status == 403)) {
+          await storage.delete(key: 'altaawun_token');
+          await storage.delete(key: 'altaawun_account_cart_snapshot_v1');
+        } else if (mounted) {
+          setState(() => error = 'تعذر التحقق من الحساب الآن. الجلسة المحفوظة لم تُحذف؛ أعد الاتصال للتحقق.');
+        }
+      }
+    }
     finally { if (mounted) setState(() => busy = false); }
   }
 
@@ -201,6 +217,7 @@ class _AccountState extends State<CharityAccountPage> {
     setState(() => busy = true);
     try { if (old != null) await api('logout', body: {}, bearer: old); } catch (_) {}
     await storage.delete(key: 'altaawun_token');
+      await storage.delete(key: 'altaawun_account_cart_snapshot_v1');
     if (mounted) setState(() { token = null; user = null; orders = []; busy = false; mode = 'login'; });
   }
 
@@ -319,6 +336,7 @@ class _AccountState extends State<CharityAccountPage> {
         body: {'confirm': 'DELETE', 'password': currentPassword.text});
       if (result['deleted'] != true) throw Exception('لم يؤكد الخادم حذف الحساب');
       await storage.delete(key: 'altaawun_token');
+      await storage.delete(key: 'altaawun_account_cart_snapshot_v1');
       if (!mounted) return;
       setState(() {
         token = null;
@@ -351,7 +369,7 @@ class _AccountState extends State<CharityAccountPage> {
       textAlign: TextAlign.center, style: const TextStyle(color: Colors.deepOrange))),
     if (user != null) ...[
       Card(child: ListTile(title: const Text('البريد الإلكتروني'), subtitle: Text(user!['email']?.toString() ?? ''))),
-      if (Platform.isIOS) ...[
+      ...[
         Card(child: ListTile(
           leading: const Icon(Icons.location_on_outlined, color: Color(0xFF00652A)),
           title: const Text('معلوماتي وعنوان الفاتورة'),
@@ -372,7 +390,7 @@ class _AccountState extends State<CharityAccountPage> {
       const SizedBox(height: 16),
       const Text('كفالاتي في السلة', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
       Card(child: ListTile(
-        leading: const Icon(Icons.shopping_cart_outlined, color: Color(0xFF00652A)),
+        leading: const Icon(Icons.volunteer_activism_outlined, color: Color(0xFF00652A)),
         title: Text(widget.cartCount == null ? 'عرض سلة الكفالات' :
           'عدد الكفالات في السلة: ' + widget.cartCount.toString()),
         subtitle: const Text('راجع الأيتام والمبالغ قبل إتمام التبرع'),
@@ -388,7 +406,7 @@ class _AccountState extends State<CharityAccountPage> {
         subtitle: Text('التاريخ: ' + (order['date']?.toString() ?? '') + ' | الحالة: ' + (order['status']?.toString() ?? '')),
         trailing: Text((order['total']?.toString() ?? '') + ' ' + (order['currency']?.toString() ?? '')))),
       OutlinedButton.icon(onPressed: busy ? null : logout, icon: const Icon(Icons.logout), label: const Text('تسجيل الخروج')),
-      if (Platform.isIOS) ...[
+      ...[
       const SizedBox(height: 10),
       TextButton.icon(
         onPressed: busy ? null : deleteAccount,
@@ -410,7 +428,7 @@ class _AccountState extends State<CharityAccountPage> {
         const SizedBox(height: 12),
         TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'رقم الهاتف', border: OutlineInputBorder())),
         const SizedBox(height: 12),
-        TextField(controller: country, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'رمز الدولة مثل IQ أو US', border: OutlineInputBorder())),
+        TextField(controller: country, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'رمز الدولة (حسب إعدادات الهاتف، قابل للتعديل)', border: OutlineInputBorder())),
         const SizedBox(height: 12),
         TextField(controller: province, decoration: const InputDecoration(labelText: 'المحافظة أو الولاية', border: OutlineInputBorder())),
         const SizedBox(height: 12),

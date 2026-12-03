@@ -1,3 +1,5 @@
+import 'offline_public_image.dart';
+import 'native_sponsorship_cart.dart';
 import 'app_update_service.dart';
 import 'splash_remote_config.dart';
 import 'quick_donation_widget.dart';
@@ -72,7 +74,7 @@ Future<void> _initializeNotificationChannels() async {
   // These channels and the icon resource are Android-only.
   if (defaultTargetPlatform != TargetPlatform.android) return;
   await _localNotifications.initialize(const InitializationSettings(
-    android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+    android: AndroidInitializationSettings('ic_altaawun_notification'),
   ), onDidReceiveNotificationResponse: (response) {
     notificationTapUrl.value = response.payload;
   });
@@ -350,7 +352,8 @@ class _CheckoutContent extends StatefulWidget {
   final ValueChanged<int> onCartCount;
   final bool allowSiteNavigation;
   final VoidCallback? onPageNotFound;
-  const _CheckoutContent({super.key, required this.url, required this.onCartCount, this.allowSiteNavigation = false, this.onPageNotFound});
+  final VoidCallback? onReturnToApp;
+  const _CheckoutContent({super.key, required this.url, required this.onCartCount, this.allowSiteNavigation = false, this.onPageNotFound, this.onReturnToApp});
   @override
   State<_CheckoutContent> createState() => _CheckoutContentState();
 }
@@ -450,6 +453,10 @@ class _CheckoutContentState extends State<_CheckoutContent> {
           final isReturnHome = path == '/' && currentUri != null &&
               const ['aytamaliraq.com', 'www.aytamaliraq.com'].contains(currentUri.host) &&
               (currentUri.path.startsWith('/wp-json/altaawun-zaincash/v1/redirect') || currentUri.queryParameters.containsKey('azc_return'));
+          if (isReturnHome && !isAction && widget.onReturnToApp != null) {
+            widget.onReturnToApp!();
+            return NavigationDecision.prevent;
+          }
           return isOriginal || isCheckout || isAction || isReturnHome
               ? NavigationDecision.navigate : NavigationDecision.prevent;
         },
@@ -464,6 +471,7 @@ class _CheckoutContentState extends State<_CheckoutContent> {
         onPageFinished: (url) {
           final uri = Uri.tryParse(url);
           if (uri != null && (uri.host == 'www.aytamaliraq.com' || uri.host == 'aytamaliraq.com')) {
+            controller.runJavaScript(_hideDuplicateCartScript);
             if (widget.allowSiteNavigation) {
               controller.runJavaScript(_slideDetailDisplayScript);
             } else {
@@ -497,6 +505,21 @@ class _CheckoutContentState extends State<_CheckoutContent> {
     document.head.appendChild(style);
   })();''';
 
+  static const _hideDuplicateCartScript = r'''(function(){
+    function hide(){
+      document.querySelectorAll('#aa-mobile-cart, #aa-mobile-cart-count').forEach(function(el){
+        if(el.style.getPropertyValue('display') !== 'none' || el.style.getPropertyPriority('display') !== 'important'){
+          el.style.setProperty('display','none','important');
+        }
+      });
+    }
+    hide();
+    if(!window.__altaawunHideCart){
+      window.__altaawunHideCart = new MutationObserver(hide);
+      window.__altaawunHideCart.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['style','id']});
+    }
+  })();''';
+
   static const _appCheckoutDisplayScript = r'''(function(){
     var path = location.pathname.toLowerCase();
     if (!(path.includes('/cart') || path.includes('/checkout') || path.includes('/order-pay'))) return;
@@ -505,6 +528,7 @@ class _CheckoutContentState extends State<_CheckoutContent> {
     style.id = 'altaawun-app-checkout-style';
     style.textContent = [
       'header.site-header, #masthead, .site-header, .elementor-location-header,',
+      '#aa-mobile-cart, #aa-mobile-cart-count, a.cart-handler, .cart-box.woocommerce,',
       'footer, footer.site-footer, #colophon, .site-footer, .elementor-location-footer,',
       '#footer, .footer, .footer-area, .footer-main, .footer-bottom, .site-footer-wrap,',
       '.elementor-widget-social-icons, .social-icons, .footer-social,',
@@ -524,7 +548,11 @@ class _CheckoutContentState extends State<_CheckoutContent> {
   function parse(doc){
     var fields = Array.from(doc.querySelectorAll(
       '.woocommerce-cart-form input.qty, .wc-block-cart-items input.wc-block-components-quantity-selector__input, .wc-block-cart-items input[type="number"]'));
-    if(fields.length) return fields.reduce(function(sum,el){return sum+(parseInt(el.value,10)||0);},0);
+    // Count distinct cart rows, never sponsorship months.
+    if(fields.length) {
+      var parents = new Set(fields.map(function(el){return el.closest('.cart_item, .wc-block-cart-items__row');}).filter(Boolean));
+      if(parents.size) return parents.size;
+    }
     var empty = doc.querySelector('.cart-empty, .wc-block-cart__empty-cart__title, .wc-block-cart__empty-cart');
     if(empty) return 0;
     var rows = doc.querySelectorAll('.woocommerce-cart-form .cart_item, .wc-block-cart-items__row');
@@ -873,6 +901,8 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
       message.notification?.body ?? 'لديك إشعار جديد',
       NotificationDetails(android: AndroidNotificationDetails(
         channelId, 'إشعارات الجمعية',
+        icon: 'ic_altaawun_notification',
+        largeIcon: const DrawableResourceAndroidBitmap('@mipmap/ic_launcher'),
         importance: Importance.high, priority: Priority.high,
         playSound: true,
         sound: tone == 'default' ? null : RawResourceAndroidNotificationSound('altaawun_' + tone),
@@ -1624,8 +1654,22 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
       setState(() { wpCategories = categories; wpLoading = false; wpError = null; });
     } catch (_) {
       if (!mounted) return;
-      if (!silent || wpCategories.isEmpty) {
-        setState(() { wpError = 'تعذر تحميل تصنيفات الجمعية. تحقق من الاتصال بالإنترنت وحاول مرة أخرى.'; wpLoading = false; });
+      if (wpCategories.isNotEmpty) {
+        setState(() { wpError = null; wpLoading = false; });
+      } else {
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          final cached = jsonDecode(prefs.getString('wp_categories_cache') ?? '[]') as List;
+          final categories = cached.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+          if (!mounted) return;
+          setState(() {
+            wpCategories = categories;
+            wpLoading = false;
+            wpError = categories.isEmpty ? 'لا توجد تصنيفات محفوظة. اتصل بالإنترنت أولاً.' : null;
+          });
+        } catch (_) {
+          if (mounted) setState(() { wpLoading = false; wpError = 'تعذر قراءة التصنيفات المحفوظة'; });
+        }
       }
     } finally {
       _fetchingCategories = false;
@@ -1670,7 +1714,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
       TextButton.icon(onPressed: () => setState(() => selectedItem = null),
         icon: const Icon(Icons.arrow_forward), label: Text(page == 4 && wpSelectedCategory == null ? 'العودة إلى الأخبار' : 'العودة إلى التصنيف')),
       if (image.isNotEmpty) ClipRRect(borderRadius: BorderRadius.circular(14),
-        child: Image.network(image, height: 240, fit: BoxFit.contain,
+        child: OfflinePublicImage(image, height: 240, fit: BoxFit.contain,
           errorBuilder: (_, __, ___) => const Icon(Icons.image_not_supported, size: 60))),
       const SizedBox(height: 12),
       if (!isProduct) const Padding(padding: EdgeInsets.only(bottom: 10),
@@ -1706,6 +1750,23 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
             if (choice == null || !mounted) return;
             months = choice;
           }
+          final previewToken = kDebugMode && isSponsorship ? await const FlutterSecureStorage().read(key: 'altaawun_token') : null;
+          if (!mounted) return;
+          if (kDebugMode && (previewToken == null || previewToken.isEmpty) && isSponsorship && productId != null && productId > 0 && productType == 'simple') {
+            final rawPrice = _plainText(price).trim();
+            final match = RegExp(r'^\s*\$\s*(\d+(?:\.\d{1,2})?)\s*$').firstMatch(rawPrice);
+            final amount = match == null ? null : double.tryParse(match.group(1)!);
+            if (amount != null && amount.isFinite && amount > 0) {
+              try {
+                await saveLocalSponsorship(LocalSponsorship(productId, title, (amount * 100).round(), months));
+                if (mounted) _openLocalCartPreview();
+              } catch (_) {
+                if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('تعذر حفظ الكفالة محلياً')));
+              }
+              return;
+            }
+          }
           final target = productId != null && productId > 0 && productType == 'simple'
               ? 'https://www.aytamaliraq.com/cart/?add-to-cart=$productId&quantity=$months'
               : link;
@@ -1718,7 +1779,11 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
   Widget _inAppCheckout() => Column(children: [
     TextButton.icon(onPressed: () => setState(() => checkoutUrl = null),
       icon: const Icon(Icons.arrow_forward), label: const Text('العودة إلى التطبيق')),
-    Expanded(child: _CheckoutContent(key: ValueKey('$checkoutUrl/$_isSlideDestination'), url: checkoutUrl ?? 'https://www.aytamaliraq.com/cart/', allowSiteNavigation: _isSlideDestination, onPageNotFound: () {
+    Expanded(child: _CheckoutContent(key: ValueKey('$checkoutUrl/$_isSlideDestination'), url: checkoutUrl ?? 'https://www.aytamaliraq.com/cart/', allowSiteNavigation: _isSlideDestination, onReturnToApp: () {
+      if (!mounted) return;
+      setState(() { checkoutUrl = null; _isSlideDestination = false; _cartRefreshKey++; });
+      go(0);
+    }, onPageNotFound: () {
       if (!mounted || !_isSlideDestination) return;
       setState(() { checkoutUrl = null; _isSlideDestination = false; });
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر العثور على الصفحة أو الخبر')));
@@ -2225,6 +2290,12 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
     ));
   }
 
+  void _openLocalCartPreview() {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => const NativeSponsorshipCart(),
+    ));
+  }
+
   void _openCart() {
     if (defaultTargetPlatform == TargetPlatform.iOS) return;
     setState(() { checkoutUrl = 'https://www.aytamaliraq.com/cart/'; _cartRefreshKey++; });
@@ -2405,7 +2476,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
           label: Text((_cartCount ?? 0).toString()),
           child: const Icon(Icons.volunteer_activism_outlined, color: green),
         ),
-      ), if (page == 0) IconButton(
+      ), IconButton(
         tooltip: 'الإشعارات',
         onPressed: _showInbox,
         icon: _inboxIcon(),
@@ -2415,6 +2486,11 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
       Container(width: double.infinity, padding: const EdgeInsets.all(24), color: green,
         child: const Column(children: [_Emblem(size: 76), SizedBox(height: 12),
           Text('جمعية التعاون الخيرية', style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold))])),
+      if (kDebugMode) ListTile(
+        leading: const Icon(Icons.volunteer_activism_outlined, color: green),
+        title: const Text('معاينة سلة التكافل المحلية'),
+        onTap: () { Navigator.pop(context); _openLocalCartPreview(); },
+      ),
       ListTile(
         leading: const Icon(Icons.refresh, color: green),
         title: const Text('تصنيفات التطبيق'),
@@ -2454,7 +2530,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
             key: ValueKey('cart-reader-$_cartRefreshKey'),
             url: 'https://www.aytamaliraq.com/cart/',
             onCartCount: (count) {
-              if (mounted && _cartCount != count) setState(() => _cartCount = count);
+              if (mounted && checkoutUrl == null && _cartCount != count) setState(() => _cartCount = count);
             },
           ),
         ),
@@ -2678,7 +2754,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
                     const SizedBox(width: 12),
                     ClipRRect(borderRadius: BorderRadius.circular(9),
                       child: (product['image'] ?? '').toString().isNotEmpty
-                        ? Image.network((product['image'] ?? '').toString(), width: 100, height: 112,
+                        ? OfflinePublicImage((product['image'] ?? '').toString(), width: 100, height: 112,
                             fit: BoxFit.cover, errorBuilder: (_, __, ___) =>
                               const SizedBox(width: 100, child: Icon(Icons.person_outline)))
                         : const SizedBox(width: 100, height: 112,
@@ -2732,11 +2808,23 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
   Future<List<Map<String, dynamic>>>? _newsCache;
   Future<List<Map<String, dynamic>>> _fetchNews() async {
     final uri = Uri.parse('https://www.aytamaliraq.com/wp-json/wp/v2/posts?_embed=1&per_page=50&orderby=date&order=desc');
-    final response = await http.get(uri).timeout(const Duration(seconds: 20));
-    if (response.statusCode != 200) throw Exception('تعذر تحميل الأخبار');
-    final data = jsonDecode(utf8.decode(response.bodyBytes));
-    if (data is! List) throw Exception('استجابة غير متوقعة');
-    return data.whereType<Map<String, dynamic>>().toList();
+    const key = 'altaawun_news_cache_v1';
+    final prefs = await SharedPreferences.getInstance();
+    try {
+      final response = await http.get(uri).timeout(const Duration(seconds: 20));
+      if (response.statusCode != 200) throw Exception('تعذر تحميل الأخبار');
+      final raw = utf8.decode(response.bodyBytes);
+      final data = jsonDecode(raw);
+      if (data is! List) throw Exception('استجابة غير متوقعة');
+      await prefs.setString(key, raw);
+      return data.whereType<Map<String, dynamic>>().toList();
+    } catch (_) {
+      final raw = prefs.getString(key);
+      if (raw == null) rethrow;
+      final data = jsonDecode(raw);
+      if (data is! List) rethrow;
+      return data.whereType<Map<String, dynamic>>().toList();
+    }
   }
 
   void _refreshNews() => setState(() { _newsCache = _fetchNews(); });
@@ -2787,7 +2875,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
                 const SizedBox(width: 12),
                 ClipRRect(borderRadius: BorderRadius.circular(10), child:
                   _postImage(post).isNotEmpty
-                    ? Image.network(_postImage(post), width: 92, height: 86, fit: BoxFit.cover,
+                    ? OfflinePublicImage(_postImage(post), width: 92, height: 86, fit: BoxFit.cover,
                         errorBuilder: (_, __, ___) => const SizedBox(width: 92, height: 86,
                           child: Icon(Icons.article_outlined, color: green)))
                     : const SizedBox(width: 92, height: 86,
@@ -2927,7 +3015,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
     ));
   }
 
-  Widget _accountPage() => CharityAccountPage(cartCount: _cartCount, onOpenCart: _openCart);
+  Widget _accountPage() => CharityAccountPage(cartCount: _cartCount, onOpenCart: kDebugMode ? _openLocalCartPreview : _openCart);
 
   Widget _section() {
     final descriptions = [
