@@ -310,7 +310,7 @@ class _DonationWebScreenState extends State<DonationWebScreen> {
 class _HtmlContent extends StatefulWidget {
   final String content;
   final ValueChanged<String> onLink;
-  const _HtmlContent({required this.content, required this.onLink});
+  const _HtmlContent({super.key, required this.content, required this.onLink});
   @override
   State<_HtmlContent> createState() => _HtmlContentState();
 }
@@ -334,7 +334,10 @@ class _HtmlContentState extends State<_HtmlContent> {
       '<!doctype html><html lang="ar" dir="rtl"><head>'
       '<meta name="viewport" content="width=device-width,initial-scale=1">'
       '<style>body{font-family:sans-serif;font-size:17px;line-height:1.8;'
-      'padding:8px;margin:0;overflow-wrap:anywhere;}'
+      'padding:4px 0;margin:0;overflow-wrap:anywhere;color:#252525;text-align:right;}'
+      'p,li,div,span{font-family:sans-serif!important;font-size:17px!important;line-height:1.8!important;}p{margin:0 0 12px!important;} '
+      'figure{margin:12px 0!important;}img{display:block;max-width:100%!important;height:auto!important;margin:8px auto;border-radius:10px;} '
+      'h1,h2,h3{font-family:sans-serif!important;font-size:20px!important;line-height:1.5!important;} '
       'img,video,audio,iframe,embed{max-width:100%;}'
       'img{height:auto;}video{height:auto;}audio{width:100%;}'
       'iframe{width:100%;min-height:260px;border:0;}</style></head><body>'
@@ -1838,16 +1841,16 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
       TextButton.icon(onPressed: () => setState(() => selectedItem = null),
         icon: const Icon(Icons.arrow_forward), label: Text(page == 4 && wpSelectedCategory == null ? 'العودة إلى الأخبار' : 'العودة إلى التصنيف')),
       if (image.isNotEmpty) ClipRRect(borderRadius: BorderRadius.circular(14),
-        child: Image.network(image, height: 240, fit: BoxFit.contain,
+        child: Image.network(image, width: double.infinity, height: isProduct ? 240 : null, fit: BoxFit.contain,
           errorBuilder: (_, __, ___) => const Icon(Icons.image_not_supported, size: 60))),
       const SizedBox(height: 12),
-      if (!isProduct) const Padding(padding: EdgeInsets.only(bottom: 10),
-        child: Text('تفاصيل الخبر', style: TextStyle(fontSize: 16, color: green, fontWeight: FontWeight.bold))),
-      Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, height: 1.35)),
+      Text(title, textAlign: TextAlign.start, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, height: 1.5)),
+      if (!isProduct && DateTime.tryParse((item['date'] ?? '').toString()) != null)
+        Padding(padding: const EdgeInsets.only(top: 8, bottom: 12), child: Text((item['date'] as String).split('T').first, textDirection: TextDirection.ltr, textAlign: TextAlign.right, style: const TextStyle(fontSize: 13, color: Colors.grey))),
       if (price.isNotEmpty && defaultTargetPlatform != TargetPlatform.iOS) Padding(padding: const EdgeInsets.symmetric(vertical: 12),
         child: Text(_plainText(price), style: const TextStyle(fontSize: 19, color: green))),
       if (content.isNotEmpty && isProduct) Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(_plainText(content), style: const TextStyle(fontSize: 16, height: 1.7))),
-      if (content.isNotEmpty && !isProduct) SizedBox(height: MediaQuery.sizeOf(context).height * 0.72, child: _HtmlContent(content: content, onLink: (url) {
+      if (content.isNotEmpty && !isProduct) SizedBox(height: MediaQuery.sizeOf(context).height * 0.72, child: _HtmlContent(key: ValueKey(item['id']), content: content, onLink: (url) {
         final uri = Uri.tryParse(url);
         if (uri == null || uri.scheme != 'https') return;
         if (uri.host != 'aytamaliraq.com' && uri.host != 'www.aytamaliraq.com') return;
