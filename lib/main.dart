@@ -8,6 +8,8 @@ import 'charity_account_page.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'dart:convert';
 import 'dart:async';
+import 'dart:math';
+import 'package:geolocator/geolocator.dart';
 import 'dart:io';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -358,6 +360,73 @@ class _CheckoutContent extends StatefulWidget {
 class _CheckoutContentState extends State<_CheckoutContent> {
   late final WebViewController controller;
   bool _errorReported = false;
+  String? _locationNonce;
+  bool _locatingCheckout = false;
+  bool _trustedCheckout(String? url) {
+    final uri = Uri.tryParse(url ?? '');
+    return uri != null && uri.scheme == 'https' &&
+        const ['aytamaliraq.com', 'www.aytamaliraq.com'].contains(uri.host) &&
+        uri.path.startsWith('/checkout');
+  }
+  Future<void> _installCheckoutLocation(String url) async {
+    if (!_trustedCheckout(url) || widget.allowSiteNavigation) return;
+    final nonce = List.generate(24, (_) => Random.secure().nextInt(256));
+    _locationNonce = base64UrlEncode(nonce);
+    await controller.runJavaScript("""
+      (function(){
+        if(window.__altaNativeLocation) return;
+        var pending = null;
+        var nonce = ${jsonEncode(_locationNonce)};
+        window.__altaNativeLocation = function(result){
+          var p = pending; pending = null;
+          if(!p) return;
+          if(result.coords) p.ok(result);
+          else if(p.fail) p.fail(result);
+        };
+        navigator.geolocation.getCurrentPosition = function(ok, fail){
+          if(pending || !navigator.userActivation || !navigator.userActivation.isActive){
+            if(fail) fail({code:1,message:'Location requires a user action'});
+            return;
+          }
+          pending = {ok:ok,fail:fail};
+          AltaawunLocation.postMessage(nonce);
+        };
+      })();
+    """);
+  }
+  Future<void> _checkoutLocation(String nonce) async {
+    if (_locatingCheckout || nonce != _locationNonce ||
+        !_trustedCheckout(await controller.currentUrl())) return;
+    _locatingCheckout = true;
+    Map<String, dynamic> result;
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        throw StateError('Location disabled');
+      }
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission != LocationPermission.whileInUse &&
+          permission != LocationPermission.always) {
+        throw StateError('Location permission denied');
+      }
+      final p = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 20)));
+      result = {'coords': {'latitude': p.latitude, 'longitude': p.longitude,
+        'accuracy': p.accuracy}, 'timestamp': DateTime.now().millisecondsSinceEpoch};
+    } catch (_) {
+      result = {'code': 2, 'message': 'تعذر تحديد الموقع، أدخل العنوان يدوياً'};
+    } finally {
+      _locatingCheckout = false;
+    }
+    if (mounted && nonce == _locationNonce &&
+        _trustedCheckout(await controller.currentUrl())) {
+      await controller.runJavaScript(
+        'window.__altaNativeLocation && window.__altaNativeLocation(${jsonEncode(result)});');
+    }
+  }
   static const _authStorage = FlutterSecureStorage();
   Future<void> _loadCheckoutWithAccount(String destination) async {
     final target = Uri.tryParse(destination);
@@ -401,6 +470,9 @@ class _CheckoutContentState extends State<_CheckoutContent> {
     super.initState();
     controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..addJavaScriptChannel('AltaawunLocation', onMessageReceived: (message) {
+        _checkoutLocation(message.message);
+      })
       ..addJavaScriptChannel('AltaawunCart', onMessageReceived: (message) {
         final count = int.tryParse(message.message);
         if (count != null && count >= 0 && mounted) widget.onCartCount(count);
@@ -471,6 +543,7 @@ class _CheckoutContentState extends State<_CheckoutContent> {
               controller.runJavaScript(_cartWatcherScript);
               controller.runJavaScript(_hideDuplicateCartScript);
               controller.runJavaScript(_appCheckoutDisplayScript);
+              _installCheckoutLocation(url);
             }
           }
         },
