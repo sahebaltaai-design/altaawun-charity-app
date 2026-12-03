@@ -52,4 +52,18 @@ class NativeAccountCartApi {
     }
     return {...data, 'offline_snapshot': false};
   }
+  Future<void> editCart(String key, String action, {double? extraAmount}) async {
+    final token = await _storage.read(key: 'altaawun_token');
+    if (token == null || token.isEmpty) throw StateError('Login required');
+    final response = await http.post(
+      Uri.parse('https://www.aytamaliraq.com/wp-json/altaawun-native/v1/cart-edit'),
+      headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
+      body: jsonEncode({'key': key, 'action': action, if (extraAmount != null) 'extra_amount': extraAmount}),
+    ).timeout(const Duration(seconds: 20));
+    if (await _storage.read(key: 'altaawun_token') != token) throw StateError('Account changed');
+    if (response.statusCode != 200 || jsonDecode(response.body)['success'] != true) {
+      throw StateError('Cart edit failed');
+    }
+    await _storage.delete(key: _cacheKey);
+  }
 }
