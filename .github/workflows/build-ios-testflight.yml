@@ -8,6 +8,11 @@ on:
         required: true
         default: 'auto'
         type: string
+      donation_test:
+        description: 'Internal TestFlight only: enable donation UI (sandbox testing; not for App Store submission)'
+        required: true
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -410,7 +415,7 @@ jobs:
           echo "Building iOS build $IOS_BUILD_NUMBER"
           VERSION=$(sed -n 's/^version: \([0-9.]*\)+[0-9]*$/\1/p' pubspec.yaml)
           test -n "$VERSION"
-          flutter build ipa --release --build-name="$VERSION" --build-number="$IOS_BUILD_NUMBER" --export-options-plist=ios/ExportOptions.plist
+          flutter build ipa --release --dart-define=ALTAAWUN_IOS_DONATION_TEST=${{ inputs.donation_test }} --build-name="$VERSION" --build-number="$IOS_BUILD_NUMBER" --export-options-plist=ios/ExportOptions.plist
 
       - name: Verify actual IPA version before upload
         run: |
