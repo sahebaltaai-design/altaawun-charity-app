@@ -700,6 +700,14 @@ class _CheckoutContentState extends State<_CheckoutContent> {
       'body .wc-blocks-components-select__expand{top:auto!important;bottom:14px!important;}',
       'body select[id*="dial"],body select[id*="phone"],body select[name*="dial"]{font-size:12px!important;padding-inline:6px!important;min-width:0!important;}'
     ].join(' ');
+    if (/\/(checkout|cart|order-pay)(\/|$)/.test(path)) {
+      style.textContent += [
+        'html body .wp-block-woocommerce-checkout,html body .wc-block-checkout,html body .wc-block-components-sidebar-layout,html body .wc-block-components-main,html body .wc-block-components-sidebar,html body .wc-block-checkout__form,html body .wc-block-components-checkout-step,html body .wc-block-components-checkout-step__content{width:100%!important;max-width:100%!important;min-width:0!important;margin-inline:0!important;padding-inline:0!important;}',
+        'html body .main-wrap,html body .content-wrap,html body .container,html body .content-container,html body .main-section,html body .content-column,html body .entry-content,html body .post-content,html body .woocommerce,html body .row,html body .content-column>div{width:100%!important;max-width:100%!important;margin-inline:0!important;padding-inline:0!important;}',
+        'html body .wp-block-woocommerce-checkout,html body .wp-block-woocommerce-cart{padding-inline:8px!important;box-sizing:border-box!important;}',
+        'html body .wc-block-components-text-input,html body .wc-blocks-components-select{min-width:0!important;max-width:100%!important;}'
+      ].join(' ');
+    }
     document.head.appendChild(style);
   })();''';
 
