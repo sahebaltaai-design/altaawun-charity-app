@@ -23,6 +23,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+// Explicit build-time opt-in for iOS donation testing; never enabled remotely.
+bool get _donationFlowEnabled => defaultTargetPlatform != TargetPlatform.iOS ||
+    const bool.fromEnvironment('ALTAAWUN_IOS_DONATION_TEST', defaultValue: false);
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Render the school welcome image immediately instead of holding the
@@ -246,7 +250,7 @@ class ProductDetailScreen extends StatelessWidget {
           ),
         const SizedBox(height: 18),
         Text(name, style: Theme.of(context).textTheme.headlineSmall),
-        if (price.isNotEmpty && defaultTargetPlatform != TargetPlatform.iOS) ...[
+        if (price.isNotEmpty && _donationFlowEnabled) ...[
           const SizedBox(height: 10),
           Text(price, style: const TextStyle(
             color: green, fontSize: 20, fontWeight: FontWeight.bold)),
@@ -258,7 +262,7 @@ class ProductDetailScreen extends StatelessWidget {
         const SizedBox(height: 26),
         // Apple review: hide unfinished donation/payment actions on iOS.
         // Android retains the existing purchase flow unchanged.
-        if (defaultTargetPlatform != TargetPlatform.iOS) ...[
+        if (_donationFlowEnabled) ...[
           FilledButton.icon(
             onPressed: validLink ? () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => DonationWebScreen(url: link))) : null,
@@ -1438,7 +1442,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
     final cleanParams = Map<String, String>.from(original.queryParameters)
       ..remove('preview') ..remove('preview_id') ..remove('preview_nonce');
     final uri = original.replace(scheme: 'https', queryParameters: cleanParams.isEmpty ? null : cleanParams);
-    if (defaultTargetPlatform == TargetPlatform.iOS && _isPaymentUrl(uri.toString())) return;
+    if (!_donationFlowEnabled && _isPaymentUrl(uri.toString())) return;
     if (!isCharitySite) {
       setState(() { selectedItem = null; wpSelectedCategory = null; checkoutUrl = uri.toString(); _isSlideDestination = true; });
       return;
@@ -1930,7 +1934,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
       Text(title, textAlign: TextAlign.start, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, height: 1.5)),
       if (!isProduct && DateTime.tryParse((item['date'] ?? '').toString()) != null)
         Padding(padding: const EdgeInsets.only(top: 8, bottom: 12), child: Text((item['date'] as String).split('T').first, textDirection: TextDirection.ltr, textAlign: TextAlign.right, style: const TextStyle(fontSize: 13, color: Colors.grey))),
-      if (price.isNotEmpty && defaultTargetPlatform != TargetPlatform.iOS) Padding(padding: const EdgeInsets.symmetric(vertical: 12),
+      if (price.isNotEmpty && _donationFlowEnabled) Padding(padding: const EdgeInsets.symmetric(vertical: 12),
         child: Text(_plainText(price), style: const TextStyle(fontSize: 19, color: green))),
       if (content.isNotEmpty && isProduct) Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(_plainText(content), style: const TextStyle(fontSize: 16, height: 1.7))),
       if (content.isNotEmpty && !isProduct) SizedBox(height: MediaQuery.sizeOf(context).height * 0.72, child: _HtmlContent(key: ValueKey(item['id']), content: content, onLink: (url) {
@@ -1940,9 +1944,9 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
         final path = uri.path.toLowerCase();
         final isDonation = path.contains('/checkout') || path.contains('/cart') ||
             path.contains('/order-pay') || uri.queryParameters.containsKey('add-to-cart');
-        if (isDonation && defaultTargetPlatform != TargetPlatform.iOS) setState(() => checkoutUrl = url);
+        if (isDonation && _donationFlowEnabled) setState(() => checkoutUrl = url);
       })),
-      if (isProduct && defaultTargetPlatform != TargetPlatform.iOS) FilledButton.icon(
+      if (isProduct && _donationFlowEnabled) FilledButton.icon(
         onPressed: valid ? () async {
           final productId = int.tryParse((item['id'] ?? '').toString());
           final productType = (item['type'] ?? 'simple').toString();
@@ -2489,7 +2493,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
   }
 
   Future<void> _openCart() async {
-    if (defaultTargetPlatform == TargetPlatform.iOS) return;
+    if (!_donationFlowEnabled) return;
     final token = await const FlutterSecureStorage().read(key: 'altaawun_token');
     if (!mounted) return;
     if (token != null && token.isNotEmpty) {
@@ -2511,7 +2515,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
   }
 
   void _openQuickDonation() {
-    if (defaultTargetPlatform == TargetPlatform.iOS) return;
+    if (!_donationFlowEnabled) return;
     setState(() {
       page = 3;
       customPage = null;
@@ -2524,7 +2528,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
   }
 
   void _openQuickDonationCheckout(String url) {
-    if (defaultTargetPlatform == TargetPlatform.iOS) return;
+    if (!_donationFlowEnabled) return;
     final uri = Uri.tryParse(url);
     if (uri == null || uri.scheme != 'https' ||
         !['aytamaliraq.com', 'www.aytamaliraq.com'].contains(uri.host.toLowerCase()) ||
@@ -2637,7 +2641,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
                     ),
                     // The custom homepage AppBar must also expose the cart.
                     // Previously only the secondary AppBar had this action.
-                    if (defaultTargetPlatform != TargetPlatform.iOS)
+                    if (_donationFlowEnabled)
                       IconButton(
                         tooltip: 'سلة الكفالات والتبرعات',
                         padding: EdgeInsets.zero,
@@ -2680,7 +2684,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
         FittedBox(fit: BoxFit.scaleDown, child: Text('مدرسة الأيتام وكفالتهم',
           maxLines: 1, style: TextStyle(fontSize: 12))),
       ]) : Text(names[page], style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
-      actions: [IconButton(tooltip: 'الإشعارات', icon: _inboxIcon(), onPressed: _showInbox), if (defaultTargetPlatform != TargetPlatform.iOS) IconButton(
+      actions: [IconButton(tooltip: 'الإشعارات', icon: _inboxIcon(), onPressed: _showInbox), if (_donationFlowEnabled) IconButton(
         tooltip: 'سلة الكفالات والتبرعات',
         onPressed: _openCart,
         icon: Badge(
@@ -2700,7 +2704,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
         subtitle: const Text('تُحدّث تلقائيًا من لوحة إدارة الموقع'),
         onTap: () { Navigator.pop(context); go(0); },
       ),
-      if (defaultTargetPlatform != TargetPlatform.iOS) ListTile(leading: const Icon(Icons.volunteer_activism_outlined, color: green),
+      if (_donationFlowEnabled) ListTile(leading: const Icon(Icons.volunteer_activism_outlined, color: green),
         title: const Text('سلة الكفالات والتبرعات'),
         onTap: () { Navigator.pop(context); _openCart(); }),
       ListTile(
@@ -2719,14 +2723,14 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
     ]))),
     body: Stack(children: [
       IndexedStack(index: checkoutUrl == null ||
-          (defaultTargetPlatform == TargetPlatform.iOS && !_isSlideDestination) ? 0 : 1, children: [
+          (!_donationFlowEnabled && !_isSlideDestination) ? 0 : 1, children: [
       selectedItem != null ? _inAppDetails() : wpSelectedCategory != null ? _wordPressPosts() : _quickDonationOpen ? _quickDonationPage() : customPage != null ? _customSection(customPage!) : page == 0 ? _home() : page == 7 ? _accountPage() : _section(),
-      if (defaultTargetPlatform != TargetPlatform.iOS || _isSlideDestination)
+      if (_donationFlowEnabled || _isSlideDestination)
           _inAppCheckout() else const SizedBox.shrink(),
       ]),
       // Separate same-origin cart reader: initialise the badge when the app starts,
       // even if the customer has not opened the visible WooCommerce checkout.
-      if (defaultTargetPlatform != TargetPlatform.iOS && _badgeAccountToken == null) Offstage(
+      if (_donationFlowEnabled && _badgeAccountToken == null) Offstage(
         offstage: true,
         child: SizedBox(width: 1, height: 1,
           child: _CheckoutContent(
@@ -2814,7 +2818,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
       )),
     ])))),
-    if (defaultTargetPlatform != TargetPlatform.iOS)
+    if (_donationFlowEnabled)
       Padding(
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 2),
         child: SizedBox(
@@ -2941,7 +2945,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
                       Text((product['name'] ?? '').toString(), textAlign: TextAlign.right,
                         style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
                       const SizedBox(height: 6),
-                      if (defaultTargetPlatform != TargetPlatform.iOS)
+                      if (_donationFlowEnabled)
                          Text(_plainText((product['price'] ?? '').toString()),
                            style: const TextStyle(fontSize: 15, color: green)),
                       const SizedBox(height: 8),
@@ -2953,7 +2957,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
                           selectedItem = Map<String, dynamic>.from(product);
                           checkoutUrl = null;
                         }),
-                        child: Text(defaultTargetPlatform == TargetPlatform.iOS ? 'عرض التفاصيل' : 'اكفل الآن')),
+                        child: Text(!_donationFlowEnabled ? 'عرض التفاصيل' : 'اكفل الآن')),
                     ])),
                     const SizedBox(width: 12),
                     ClipRRect(borderRadius: BorderRadius.circular(9),
@@ -3246,7 +3250,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
         _feature(Icons.school, 'المرافق والمدرسون'),
         _feature(Icons.photo_library, 'الصور والفيديوهات'),
       ] else if (page == 3) ...[
-        if (defaultTargetPlatform == TargetPlatform.iOS) ...[
+        if (!_donationFlowEnabled) ...[
           const _IosDonationInformation(),
         ] else ...[
           FilledButton.icon(
