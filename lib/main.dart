@@ -692,6 +692,14 @@ class _CheckoutContentState extends State<_CheckoutContent> {
         '.grecaptcha-badge{bottom:4px!important;transform:scale(.8);transform-origin:bottom right;}'
       ].join(' ');
     }
+    style.textContent += [
+      'body .wc-block-components-text-input.wc-block-components-text-input{display:flex!important;flex-direction:column!important;position:relative!important;padding:0!important;margin:0 0 10px!important;gap:5px!important;}',
+      'body .wc-block-components-text-input.wc-block-components-text-input > label,body .wc-block-components-text-input.wc-block-components-text-input.is-active > label,body .wc-block-components-text-input.wc-block-components-text-input:focus-within > label{position:static!important;order:-1!important;transform:none!important;inset:auto!important;display:block!important;width:100%!important;height:auto!important;margin:0!important;padding:0!important;font-size:13px!important;line-height:1.5!important;pointer-events:auto!important;}',
+      'body .wc-block-components-text-input.wc-block-components-text-input > input{position:static!important;order:0!important;margin:0!important;padding:10px 12px!important;height:44px!important;min-height:44px!important;font-size:14px!important;line-height:1.5!important;}',
+      'body .wc-blocks-components-select__container{height:auto!important;}',
+      'body .wc-blocks-components-select__expand{top:auto!important;bottom:14px!important;}',
+      'body select[id*="dial"],body select[id*="phone"],body select[name*="dial"]{font-size:12px!important;padding-inline:6px!important;min-width:0!important;}'
+    ].join(' ');
     document.head.appendChild(style);
   })();''';
 
