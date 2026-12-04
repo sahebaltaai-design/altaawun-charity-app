@@ -365,6 +365,7 @@ class _CheckoutContent extends StatefulWidget {
 class _CheckoutContentState extends State<_CheckoutContent> {
   late final WebViewController controller;
   bool _errorReported = false;
+  bool _awaitingVerifiedReturn = false;
   String? _locationNonce;
   bool _locatingCheckout = false;
   bool _trustedCheckout(String? url) {
@@ -515,6 +516,15 @@ class _CheckoutContentState extends State<_CheckoutContent> {
                 ? NavigationDecision.navigate : NavigationDecision.prevent;
           }
           final path = uri.path.toLowerCase();
+          if (!widget.allowSiteNavigation && path == '/' &&
+              uri.queryParameters.containsKey('azc_return') &&
+              uri.queryParameters.containsKey('azc_key')) {
+            _awaitingVerifiedReturn = true;
+            return NavigationDecision.navigate;
+          }
+          if (_awaitingVerifiedReturn && path == '/' && uri.query.isEmpty) {
+            return NavigationDecision.navigate;
+          }
           if (widget.allowSiteNavigation) return NavigationDecision.navigate;
           final originalPath = initial.path.toLowerCase();
           final isOriginal = path == originalPath;
@@ -547,8 +557,15 @@ class _CheckoutContentState extends State<_CheckoutContent> {
             _reportPageError();
           }
         },
-        onPageFinished: (url) {
+        onPageFinished: (url) async {
           final uri = Uri.tryParse(url);
+          if (_awaitingVerifiedReturn && uri != null && uri.scheme == 'https' &&
+              const ['aytamaliraq.com', 'www.aytamaliraq.com'].contains(uri.host) &&
+              uri.path == '/' && uri.query.isEmpty) {
+            _awaitingVerifiedReturn = false;
+            if (mounted) widget.onReturnHome?.call();
+            return;
+          }
           if (uri != null && (uri.host == 'www.aytamaliraq.com' || uri.host == 'aytamaliraq.com')) {
             if (widget.allowSiteNavigation) {
               controller.runJavaScript(_slideDetailDisplayScript);
