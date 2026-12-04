@@ -676,6 +676,22 @@ class _CheckoutContentState extends State<_CheckoutContent> {
         '.wc-block-components-select select{padding-inline-end:38px!important;}'
       ].join(' ');
     }
+    if (/\/(checkout|cart|order-pay)(\/|$)/.test(path)) {
+      style.textContent += [
+        '.wc-block-components-address-form{gap:10px!important;}',
+        '.wc-block-components-address-form .wc-block-components-text-input,.wc-block-components-address-form .wc-block-components-combobox,.wc-block-components-address-form .wc-block-components-select,.wc-block-components-address-form .wc-blocks-components-select{margin:0!important;padding:0!important;gap:4px!important;}',
+        '.wc-blocks-components-select,.wc-blocks-components-select__container{display:flex!important;flex-direction:column!important;position:relative!important;height:auto!important;min-height:0!important;gap:4px!important;border:0!important;}',
+        '.wc-blocks-components-select__label,.wc-blocks-components-select label{position:static!important;order:-1!important;transform:none!important;inset:auto!important;font-size:13px!important;line-height:1.5!important;color:#075C39!important;margin:0!important;}',
+        '.wc-blocks-components-select__select{height:44px!important;min-height:44px!important;padding:8px 12px!important;padding-inline-end:34px!important;font-size:14px!important;line-height:1.5!important;border:1px solid #777!important;border-radius:6px!important;background:white!important;}',
+        '.wc-blocks-components-select__expand{top:auto!important;bottom:14px!important;}',
+        '.wc-block-components-text-input input,.wc-block-components-combobox input,.wc-block-components-select select{height:44px!important;min-height:44px!important;padding:8px 12px!important;font-size:14px!important;border-radius:6px!important;}',
+        '.wc-block-components-text-input label,.wc-block-components-combobox label,.wc-block-components-select label{font-size:13px!important;line-height:1.5!important;}',
+        '.wc-block-components-checkout-step__title,.wc-block-components-title{font-size:18px!important;line-height:1.5!important;}',
+        '.wc-block-components-main{padding:10px 12px!important;}',
+        '.wc-block-components-checkout-step{margin-bottom:16px!important;}',
+        '.grecaptcha-badge{bottom:4px!important;transform:scale(.8);transform-origin:bottom right;}'
+      ].join(' ');
+    }
     document.head.appendChild(style);
   })();''';
 
