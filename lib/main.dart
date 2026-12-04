@@ -522,7 +522,8 @@ class _CheckoutContentState extends State<_CheckoutContent> {
             _awaitingVerifiedReturn = true;
             return NavigationDecision.navigate;
           }
-          if (_awaitingVerifiedReturn && path == '/' && uri.query.isEmpty) {
+          if (_awaitingVerifiedReturn && path == '/' &&
+              const ['cleared', 'preserved'].contains(uri.queryParameters['azc_cart_result'])) {
             return NavigationDecision.navigate;
           }
           if (widget.allowSiteNavigation) return NavigationDecision.navigate;
@@ -561,7 +562,8 @@ class _CheckoutContentState extends State<_CheckoutContent> {
           final uri = Uri.tryParse(url);
           if (_awaitingVerifiedReturn && uri != null && uri.scheme == 'https' &&
               const ['aytamaliraq.com', 'www.aytamaliraq.com'].contains(uri.host) &&
-              uri.path == '/' && uri.query.isEmpty) {
+              uri.path == '/' &&
+              const ['cleared', 'preserved'].contains(uri.queryParameters['azc_cart_result'])) {
             _awaitingVerifiedReturn = false;
             if (mounted) widget.onReturnHome?.call();
             return;
