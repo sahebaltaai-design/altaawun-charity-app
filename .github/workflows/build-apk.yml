@@ -93,6 +93,9 @@ jobs:
           flutter create --platforms=android \
             --org com.altaawuncharity .
 
+      - name: Configure registration location permissions
+        run: python3 tool/configure_location.py
+
       - name: Enable microphone permission for opt-in voice assistant
         run: |
           python3 - <<'PY'
@@ -177,6 +180,26 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get
+
+      - name: Align geocoding Android compile SDK with Flutter
+        run: |
+          python3 - <<'PY'
+          import json, re
+          from pathlib import Path
+          plugins = json.loads(Path('.flutter-plugins-dependencies').read_text())
+          for entry in plugins.get('plugins', {}).get('android', []):
+              if entry.get('name') != 'geocoding_android':
+                  continue
+              directory = Path(entry['path']) / 'android'
+              gradle = directory / 'build.gradle'
+              if not gradle.exists():
+                  gradle = directory / 'build.gradle.kts'
+              content = gradle.read_text()
+              content, count = re.subn(r'(\bcompileSdk(?:Version)?\s*(?:=\s*)?)(?:33)\b', r'\g<1>36', content)
+              if count:
+                  gradle.write_text(content)
+              print(f'Geocoding compile SDK replacements: {count}')
+          PY
 
       - name: Work around webview Android Lint crash in release builds
         run: |

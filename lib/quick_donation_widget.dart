@@ -51,7 +51,6 @@ class _AltaawunQuickDonationState extends State<AltaawunQuickDonation> {
         '${d(date.hour)}:${d(date.minute)} (بتوقيت العراق)';
   }
   final Map<String, String> _categories = {};
-  final Map<String, String> _methods = {};
   List<int> _iqdAmounts = const [5000, 10000, 25000, 50000, 100000];
   List<int> _usdAmounts = const [5, 10, 25, 50, 100];
 
@@ -111,7 +110,6 @@ class _AltaawunQuickDonationState extends State<AltaawunQuickDonation> {
         _enabled = raw['enabled'] == true;
         _checkoutReady = raw['checkout_ready'] == true;
         _categories..clear()..addAll(categories);
-        _methods..clear()..addAll(methods);
         _category = categories.containsKey(_category) ? _category
             : (categories.isNotEmpty ? categories.keys.first : null);
         _payment = methods.containsKey(_payment) ? _payment
@@ -150,7 +148,7 @@ class _AltaawunQuickDonationState extends State<AltaawunQuickDonation> {
     if (_sending || !_checkoutReady || !_enabled) return;
     final amount = int.tryParse(_amount.text.trim());
     if (amount == null || amount <= 0 || _category == null || _payment == null) {
-      setState(() => _error = 'اختر التصنيف وطريقة الدفع وأدخل مبلغًا صحيحًا.');
+      setState(() => _error = 'اختر وجهة التبرع وأدخل مبلغًا صحيحًا.');
       return;
     }
     final expectedIqd = _currency == 'USD' ? (amount * _usdRate).round() : amount;
@@ -166,6 +164,7 @@ class _AltaawunQuickDonationState extends State<AltaawunQuickDonation> {
         'category': _category,
         'amount': amount.toString(),
         'currency': _currency,
+        // Legacy prepare API requires a method; checkout handles actual selection.
         'payment_method': _payment,
         'notes': _notes.text.trim(),
         if (_currency == 'USD') 'expected_amount_iqd': expectedIqd.toString(),
@@ -179,7 +178,7 @@ class _AltaawunQuickDonationState extends State<AltaawunQuickDonation> {
       if (response.statusCode != 200 || data is! Map) {
         final serverMessage = data is Map ? (data['message'] ?? '').toString() : '';
         throw Exception(serverMessage.isNotEmpty ? serverMessage :
-          'تعذر تجهيز التبرع. راجع طريقة الدفع وسعر الصرف.');
+          'تعذر تجهيز التبرع. تحقق من المبلغ وسعر الصرف.');
       }
       final url = Uri.tryParse((data['checkout_url'] ?? '').toString());
       if (url == null || url.scheme != 'https' ||
@@ -212,7 +211,7 @@ class _AltaawunQuickDonationState extends State<AltaawunQuickDonation> {
           const Text('التبرع السريع', style: TextStyle(
             color: _green, fontSize: 22, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
-          const Text('اختر العملة والمبلغ والتصنيف، ثم أكمل الدفع داخل تطبيق الجمعية.'),
+          const Text('اختر العملة والمبلغ ووجهة التبرع، ثم اختر وسيلة الدفع عند إتمام الطلب.'),
           if (_loading) const Padding(
             padding: EdgeInsets.all(22), child: Center(child: CircularProgressIndicator())),
           if (_error != null) Padding(
@@ -300,16 +299,6 @@ class _AltaawunQuickDonationState extends State<AltaawunQuickDonation> {
               ),
             ),
             const SizedBox(height: 14),
-            DropdownButtonFormField<String>(
-              value: _payment,
-              decoration: const InputDecoration(labelText: 'طريقة الدفع',
-                border: OutlineInputBorder()),
-              isExpanded: true,
-              items: _methods.entries.map((entry) =>
-                DropdownMenuItem<String>(value: entry.key, child: Text(entry.value))).toList(),
-              onChanged: _methods.isNotEmpty ? (value) => setState(() => _payment = value) : null,
-            ),
-            const SizedBox(height: 12),
             TextField(controller: _notes, maxLines: 2, maxLength: 500,
               decoration: const InputDecoration(labelText: 'ملاحظات (اختياري)',
                 border: OutlineInputBorder())),

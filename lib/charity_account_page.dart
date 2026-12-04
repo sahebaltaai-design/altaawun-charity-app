@@ -1,4 +1,7 @@
 import 'dart:convert';
+import 'package:geolocator/geolocator.dart';
+import 'package:geocoding/geocoding.dart';
+import 'package:country_picker/country_picker.dart';
 import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -33,6 +36,68 @@ class _AccountState extends State<CharityAccountPage> {
   List<dynamic> orders = [];
   String mode = 'login';
   bool busy = false;
+  bool locating = false, showPassword = false, showConfirm = false, remember = true;
+  Country selectedCountry = Country.parse('IQ');
+  Country phoneCountry = Country.parse('IQ');
+
+  void pickCountry(bool phoneOnly) {
+    showCountryPicker(context: context, showPhoneCode: phoneOnly, onSelect: (value) {
+      setState(() {
+        if (phoneOnly) { phoneCountry = value; } else {
+          if (country.text != value.countryCode) province.clear();
+          selectedCountry = value; phoneCountry = value; country.text = value.countryCode;
+        }
+      });
+    });
+  }
+
+  Future<void> useLocation() async {
+    if (locating || busy) return;
+    setState(() { locating = true; error = null; });
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) throw Exception('فعّل خدمة الموقع أو أدخل العنوان يدوياً');
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
+      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) throw Exception('لم يتم السماح بالموقع؛ يمكنك إدخال البيانات يدوياً');
+      final pos = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 20)));
+      final places = await placemarkFromCoordinates(pos.latitude, pos.longitude).timeout(const Duration(seconds: 20));
+      if (places.isEmpty) throw Exception('تعذر تحديد العنوان');
+      final place = places.first;
+      if (!mounted) return;
+      setState(() {
+        final iso = place.isoCountryCode;
+        if (iso != null && iso.isNotEmpty) {
+          selectedCountry = Country.parse(iso); phoneCountry = selectedCountry; country.text = iso;
+        }
+        province.text = place.administrativeArea ?? '';
+        city.text = place.locality ?? '';
+        address.text = place.street ?? '';
+      });
+    } catch (e) { if (mounted) setState(() => error = e.toString().replaceFirst('Exception: ', '')); }
+    finally { if (mounted) setState(() => locating = false); }
+  }
+
+  Widget accountField(String label, TextEditingController controller, {TextInputType? keyboard, bool secret = false, bool confirm = false}) => Padding(
+    padding: const EdgeInsets.only(bottom: 14),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+      const SizedBox(height: 6),
+      TextField(controller: controller, keyboardType: keyboard, obscureText: secret && !(confirm ? showConfirm : showPassword),
+        decoration: InputDecoration(border: const OutlineInputBorder(), suffixIcon: secret ? IconButton(
+          icon: Icon((confirm ? showConfirm : showPassword) ? Icons.visibility_off : Icons.visibility),
+          onPressed: () => setState(() { if (confirm) { showConfirm = !showConfirm; } else { showPassword = !showPassword; } })) : null)),
+    ]),
+  );
+
+  Widget countryField(String label, Country value, bool phoneOnly) => Padding(
+    padding: const EdgeInsets.only(bottom: 14), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(label, style: const TextStyle(fontWeight: FontWeight.w600)), const SizedBox(height: 6),
+      OutlinedButton(onPressed: busy ? null : () => pickCountry(phoneOnly), child: Row(children: [
+        Expanded(child: Text('${value.flagEmoji} ${value.name}${phoneOnly ? ' +${value.phoneCode}' : ''}')),
+        const Icon(Icons.arrow_drop_down),
+      ])),
+    ]));
+
 
   @override
   void initState() { super.initState(); restore(); }
@@ -138,7 +203,7 @@ class _AccountState extends State<CharityAccountPage> {
           'name': '${name.text.trim()} ${surname.text.trim()}',
           'billing_first_name': name.text.trim(),
           'billing_last_name': surname.text.trim(),
-          'billing_phone': phone.text.trim(),
+          'billing_phone': phone.text.trim().startsWith('+') ? phone.text.trim() : '+${phoneCountry.phoneCode}${phone.text.trim().replaceFirst(RegExp(r'^0+'), '')}',
           'billing_country': country.text.trim().toUpperCase(),
           'billing_state': province.text.trim(),
           'billing_city': city.text.trim(),
@@ -164,7 +229,7 @@ class _AccountState extends State<CharityAccountPage> {
       } else {
         final received = result['token']?.toString();
         if (received == null || received.isEmpty || result['user'] is! Map) throw Exception('جلسة غير صالحة');
-        await storage.write(key: 'altaawun_token', value: received);
+        if (remember) { await storage.write(key: 'altaawun_token', value: received); } else { await storage.delete(key: 'altaawun_token'); }
         password.clear();
         passwordConfirm.clear();
         code.clear();
@@ -388,59 +453,46 @@ class _AccountState extends State<CharityAccountPage> {
         subtitle: Text('التاريخ: ' + (order['date']?.toString() ?? '') + ' | الحالة: ' + (order['status']?.toString() ?? '')),
         trailing: Text((order['total']?.toString() ?? '') + ' ' + (order['currency']?.toString() ?? '')))),
       OutlinedButton.icon(onPressed: busy ? null : logout, icon: const Icon(Icons.logout), label: const Text('تسجيل الخروج')),
-      if (Platform.isIOS) ...[
       const SizedBox(height: 10),
       TextButton.icon(
         onPressed: busy ? null : deleteAccount,
         icon: const Icon(Icons.delete_forever_outlined, color: Colors.red),
         label: const Text('حذف حسابي نهائيًا', style: TextStyle(color: Colors.red)),
       ),
-      OutlinedButton.icon(onPressed: busy ? null : checkDeletionEligibility,
+      if (Platform.isIOS) OutlinedButton.icon(onPressed: busy ? null : checkDeletionEligibility,
         icon: const Icon(Icons.verified_user_outlined),
         label: const Text('فحص صلاحية حذف الحساب (دون حذف)')),
-      ],
     ] else ...[
       Text(mode == 'register' ? 'إنشاء حساب جديد' : mode == 'verify' ? 'تأكيد البريد الإلكتروني' : mode == 'forgot' ? 'استعادة كلمة المرور' : 'تسجيل الدخول',
         textAlign: TextAlign.center, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
       const SizedBox(height: 12),
       if (mode == 'register') ...[
-        TextField(controller: name, decoration: const InputDecoration(labelText: 'الاسم الأول', border: OutlineInputBorder())),
-        const SizedBox(height: 12),
-        TextField(controller: surname, decoration: const InputDecoration(labelText: 'اسم العائلة', border: OutlineInputBorder())),
-        const SizedBox(height: 12),
-        TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'رقم الهاتف', border: OutlineInputBorder())),
-        const SizedBox(height: 12),
-        TextField(controller: country, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'رمز الدولة مثل IQ أو US', border: OutlineInputBorder())),
-        const SizedBox(height: 12),
-        TextField(controller: province, decoration: const InputDecoration(labelText: 'المحافظة أو الولاية', border: OutlineInputBorder())),
-        const SizedBox(height: 12),
-        TextField(controller: city, decoration: const InputDecoration(labelText: 'المدينة (اختياري)', border: OutlineInputBorder())),
-        const SizedBox(height: 12),
-        TextField(controller: address, decoration: const InputDecoration(labelText: 'العنوان (اختياري)', border: OutlineInputBorder())),
-        const SizedBox(height: 12),
+        accountField('الاسم الأول *', name),
+        accountField('الاسم الأخير *', surname),
       ],
       if (mode == 'verify') ...[
         Text('أدخل الرمز المرسل إلى ${pendingEmail ?? email.text.trim()}', textAlign: TextAlign.center),
-        const SizedBox(height: 12),
-        TextField(controller: code, keyboardType: TextInputType.number, maxLength: 6,
-          decoration: const InputDecoration(labelText: 'رمز التأكيد', border: OutlineInputBorder())),
+        accountField('رمز التأكيد', code, keyboard: TextInputType.number),
         TextButton(onPressed: busy ? null : resend, child: const Text('إعادة إرسال الرمز')),
-        TextButton(onPressed: busy ? null : () => setState(() { mode = 'login'; error = null; }),
-          child: const Text('العودة لتسجيل الدخول')),
-      ] else TextField(controller: email, keyboardType: TextInputType.emailAddress,
-        decoration: const InputDecoration(labelText: 'البريد الإلكتروني', border: OutlineInputBorder())),
-      if (mode != 'forgot' && mode != 'verify') ...[
-        const SizedBox(height: 12),
-        TextField(controller: password, obscureText: true,
-          decoration: const InputDecoration(labelText: 'كلمة المرور', border: OutlineInputBorder())),
-      ],
+        TextButton(onPressed: busy ? null : () => setState(() { mode = 'login'; error = null; }), child: const Text('العودة لتسجيل الدخول')),
+      ] else accountField('البريد الإلكتروني *', email, keyboard: TextInputType.emailAddress),
+      if (mode != 'forgot' && mode != 'verify') accountField('كلمة المرور *', password, secret: true),
       if (mode == 'register') ...[
-        const SizedBox(height: 12),
-        TextField(controller: passwordConfirm, obscureText: true,
-          decoration: const InputDecoration(labelText: 'تأكيد كلمة المرور', border: OutlineInputBorder())),
+        accountField('تأكيد كلمة المرور *', passwordConfirm, secret: true, confirm: true),
+        FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: const Color(0xFF075C39)),
+          onPressed: busy || locating ? null : useLocation, icon: const Icon(Icons.my_location),
+          label: Text(locating ? 'جارٍ تحديد الموقع...' : 'استخدم موقعي الحالي')),
+        const SizedBox(height: 14),
+        countryField('الدولة *', selectedCountry, false),
+        accountField('الولاية / المحافظة *', province),
+        accountField('المدينة (اختياري)', city),
+        accountField('العنوان (اختياري)', address),
+        countryField('مفتاح الدولة الدولي (إلزامي) *', phoneCountry, true),
+        accountField('رقم الهاتف (إلزامي) *', phone, keyboard: TextInputType.phone),
       ],
+      if (mode == 'login') CheckboxListTile(value: remember, title: const Text('تذكرني'), onChanged: busy ? null : (value) => setState(() => remember = value ?? false)),
       const SizedBox(height: 16),
-      FilledButton(onPressed: busy ? null : submit,
+      FilledButton(style: FilledButton.styleFrom(backgroundColor: const Color(0xFF075C39)), onPressed: busy || locating ? null : submit,
         child: Text(mode == 'register' ? 'إرسال رمز التأكيد' : mode == 'verify' ? 'تأكيد البريد والدخول' : mode == 'forgot' ? 'إرسال رابط الاستعادة' : 'دخول')),
       if (mode != 'verify') TextButton(onPressed: busy ? null : () => setState(() { mode = mode == 'register' ? 'login' : 'register'; error = null; }),
         child: Text(mode == 'register' ? 'لدي حساب' : 'إنشاء حساب جديد')),

@@ -1,3 +1,4 @@
+import 'native_cart_page.dart';
 import 'app_update_service.dart';
 import 'splash_remote_config.dart';
 import 'quick_donation_widget.dart';
@@ -7,6 +8,8 @@ import 'charity_account_page.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'dart:convert';
 import 'dart:async';
+import 'dart:math';
+import 'package:geolocator/geolocator.dart';
 import 'dart:io';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -19,6 +22,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_fonts/google_fonts.dart';
+
+// Explicit build-time opt-in for iOS donation testing; never enabled remotely.
+bool get _donationFlowEnabled => defaultTargetPlatform != TargetPlatform.iOS ||
+    const bool.fromEnvironment('ALTAAWUN_IOS_DONATION_TEST', defaultValue: false);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -243,7 +250,7 @@ class ProductDetailScreen extends StatelessWidget {
           ),
         const SizedBox(height: 18),
         Text(name, style: Theme.of(context).textTheme.headlineSmall),
-        if (price.isNotEmpty && defaultTargetPlatform != TargetPlatform.iOS) ...[
+        if (price.isNotEmpty && _donationFlowEnabled) ...[
           const SizedBox(height: 10),
           Text(price, style: const TextStyle(
             color: green, fontSize: 20, fontWeight: FontWeight.bold)),
@@ -255,7 +262,7 @@ class ProductDetailScreen extends StatelessWidget {
         const SizedBox(height: 26),
         // Apple review: hide unfinished donation/payment actions on iOS.
         // Android retains the existing purchase flow unchanged.
-        if (defaultTargetPlatform != TargetPlatform.iOS) ...[
+        if (_donationFlowEnabled) ...[
           FilledButton.icon(
             onPressed: validLink ? () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => DonationWebScreen(url: link))) : null,
@@ -307,7 +314,7 @@ class _DonationWebScreenState extends State<DonationWebScreen> {
 class _HtmlContent extends StatefulWidget {
   final String content;
   final ValueChanged<String> onLink;
-  const _HtmlContent({required this.content, required this.onLink});
+  const _HtmlContent({super.key, required this.content, required this.onLink});
   @override
   State<_HtmlContent> createState() => _HtmlContentState();
 }
@@ -331,7 +338,10 @@ class _HtmlContentState extends State<_HtmlContent> {
       '<!doctype html><html lang="ar" dir="rtl"><head>'
       '<meta name="viewport" content="width=device-width,initial-scale=1">'
       '<style>body{font-family:sans-serif;font-size:17px;line-height:1.8;'
-      'padding:8px;margin:0;overflow-wrap:anywhere;}'
+      'padding:4px 0;margin:0;overflow-wrap:anywhere;color:#252525;text-align:right;}'
+      'p,li,div,span{font-family:sans-serif!important;font-size:17px!important;line-height:1.8!important;}p{margin:0 0 12px!important;} '
+      'figure{margin:12px 0!important;}img{display:block;max-width:100%!important;height:auto!important;margin:8px auto;border-radius:10px;} '
+      'h1,h2,h3{font-family:sans-serif!important;font-size:20px!important;line-height:1.5!important;} '
       'img,video,audio,iframe,embed{max-width:100%;}'
       'img{height:auto;}video{height:auto;}audio{width:100%;}'
       'iframe{width:100%;min-height:260px;border:0;}</style></head><body>'
@@ -350,13 +360,83 @@ class _CheckoutContent extends StatefulWidget {
   final ValueChanged<int> onCartCount;
   final bool allowSiteNavigation;
   final VoidCallback? onPageNotFound;
-  const _CheckoutContent({super.key, required this.url, required this.onCartCount, this.allowSiteNavigation = false, this.onPageNotFound});
+  final VoidCallback? onReturnHome;
+  final ValueChanged<bool>? onPaymentResult;
+  const _CheckoutContent({super.key, required this.url, required this.onCartCount, this.allowSiteNavigation = false, this.onPageNotFound, this.onReturnHome, this.onPaymentResult});
   @override
   State<_CheckoutContent> createState() => _CheckoutContentState();
 }
 class _CheckoutContentState extends State<_CheckoutContent> {
   late final WebViewController controller;
   bool _errorReported = false;
+  bool _awaitingVerifiedReturn = false;
+  String? _locationNonce;
+  bool _locatingCheckout = false;
+  bool _trustedCheckout(String? url) {
+    final uri = Uri.tryParse(url ?? '');
+    return uri != null && uri.scheme == 'https' &&
+        const ['aytamaliraq.com', 'www.aytamaliraq.com'].contains(uri.host) &&
+        uri.path.startsWith('/checkout');
+  }
+  Future<void> _installCheckoutLocation(String url) async {
+    if (!_trustedCheckout(url) || widget.allowSiteNavigation) return;
+    final nonce = List.generate(24, (_) => Random.secure().nextInt(256));
+    _locationNonce = base64UrlEncode(nonce);
+    await controller.runJavaScript("""
+      (function(){
+        if(window.__altaNativeLocation) return;
+        var pending = null;
+        var nonce = ${jsonEncode(_locationNonce)};
+        window.__altaNativeLocation = function(result){
+          var p = pending; pending = null;
+          if(!p) return;
+          if(result.coords) p.ok(result);
+          else if(p.fail) p.fail(result);
+        };
+        navigator.geolocation.getCurrentPosition = function(ok, fail){
+          if(pending || !navigator.userActivation || !navigator.userActivation.isActive){
+            if(fail) fail({code:1,message:'Location requires a user action'});
+            return;
+          }
+          pending = {ok:ok,fail:fail};
+          AltaawunLocation.postMessage(nonce);
+        };
+      })();
+    """);
+  }
+  Future<void> _checkoutLocation(String nonce) async {
+    if (_locatingCheckout || nonce != _locationNonce ||
+        !_trustedCheckout(await controller.currentUrl())) return;
+    _locatingCheckout = true;
+    Map<String, dynamic> result;
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        throw StateError('Location disabled');
+      }
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission != LocationPermission.whileInUse &&
+          permission != LocationPermission.always) {
+        throw StateError('Location permission denied');
+      }
+      final p = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 20)));
+      result = {'coords': {'latitude': p.latitude, 'longitude': p.longitude,
+        'accuracy': p.accuracy}, 'timestamp': DateTime.now().millisecondsSinceEpoch};
+    } catch (_) {
+      result = {'code': 2, 'message': 'تعذر تحديد الموقع، أدخل العنوان يدوياً'};
+    } finally {
+      _locatingCheckout = false;
+    }
+    if (mounted && nonce == _locationNonce &&
+        _trustedCheckout(await controller.currentUrl())) {
+      await controller.runJavaScript(
+        'window.__altaNativeLocation && window.__altaNativeLocation(${jsonEncode(result)});');
+    }
+  }
   static const _authStorage = FlutterSecureStorage();
   Future<void> _loadCheckoutWithAccount(String destination) async {
     final target = Uri.tryParse(destination);
@@ -400,6 +480,17 @@ class _CheckoutContentState extends State<_CheckoutContent> {
     super.initState();
     controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..addJavaScriptChannel('AltaawunLocation', onMessageReceived: (message) {
+        _checkoutLocation(message.message);
+      })
+      ..addJavaScriptChannel('AltaawunPaymentResult', onMessageReceived: (message) async {
+        final uri = Uri.tryParse(await controller.currentUrl() ?? '');
+        if (!mounted || uri == null || uri.scheme != 'https' ||
+            !const ['aytamaliraq.com', 'www.aytamaliraq.com'].contains(uri.host) ||
+            !(uri.queryParameters.containsKey('azc_return') || uri.path.startsWith('/wp-json/altaawun-zaincash/v1/redirect'))) return;
+        if (message.message == 'shown') widget.onPaymentResult?.call(true);
+        if (message.message == 'home') widget.onReturnHome?.call();
+      })
       ..addJavaScriptChannel('AltaawunCart', onMessageReceived: (message) {
         final count = int.tryParse(message.message);
         if (count != null && count >= 0 && mounted) widget.onCartCount(count);
@@ -429,6 +520,16 @@ class _CheckoutContentState extends State<_CheckoutContent> {
                 ? NavigationDecision.navigate : NavigationDecision.prevent;
           }
           final path = uri.path.toLowerCase();
+          if (!widget.allowSiteNavigation && path == '/' &&
+              uri.queryParameters.containsKey('azc_return') &&
+              uri.queryParameters.containsKey('azc_key')) {
+            _awaitingVerifiedReturn = true;
+            return NavigationDecision.navigate;
+          }
+          if (_awaitingVerifiedReturn && path == '/' &&
+              const ['cleared', 'preserved'].contains(uri.queryParameters['azc_cart_result'])) {
+            return NavigationDecision.navigate;
+          }
           if (widget.allowSiteNavigation) return NavigationDecision.navigate;
           final originalPath = initial.path.toLowerCase();
           final isOriginal = path == originalPath;
@@ -461,14 +562,27 @@ class _CheckoutContentState extends State<_CheckoutContent> {
             _reportPageError();
           }
         },
-        onPageFinished: (url) {
+        onPageFinished: (url) async {
           final uri = Uri.tryParse(url);
+          if (_awaitingVerifiedReturn && uri != null && uri.scheme == 'https' &&
+              const ['aytamaliraq.com', 'www.aytamaliraq.com'].contains(uri.host) &&
+              uri.path == '/' &&
+              const ['cleared', 'preserved'].contains(uri.queryParameters['azc_cart_result'])) {
+            _awaitingVerifiedReturn = false;
+            if (mounted) widget.onReturnHome?.call();
+            return;
+          }
           if (uri != null && (uri.host == 'www.aytamaliraq.com' || uri.host == 'aytamaliraq.com')) {
             if (widget.allowSiteNavigation) {
               controller.runJavaScript(_slideDetailDisplayScript);
             } else {
               controller.runJavaScript(_cartWatcherScript);
+              controller.runJavaScript(_hideDuplicateCartScript);
               controller.runJavaScript(_appCheckoutDisplayScript);
+              _installCheckoutLocation(url);
+              if (uri.queryParameters.containsKey('azc_return') || uri.path.startsWith('/wp-json/altaawun-zaincash/v1/redirect')) {
+                controller.runJavaScript(_paymentReturnScript);
+              }
             }
           }
         },
@@ -478,6 +592,22 @@ class _CheckoutContentState extends State<_CheckoutContent> {
   }
   // Remove unrelated site chrome only while the embedded cart/checkout is open.
   // Keep WooCommerce forms, payment gateways, and order details untouched.
+  static const _paymentReturnScript = r'''(function(){
+    var links = document.querySelectorAll('a,button');
+    for(var i=0;i<links.length;i++){
+      var el=links[i];
+      if(el.textContent.trim() !== 'العودة إلى موقع الجمعية') continue;
+      el.textContent='العودة إلى الرئيسية';
+       // Preserve the server return URL so WooCommerce can clear the verified cart.
+       if (!el.href || !new URL(el.href, location.href).searchParams.has('azc_return')) {
+         el.addEventListener('click',function(e){
+           e.preventDefault(); e.stopImmediatePropagation();
+           AltaawunPaymentResult.postMessage('home');
+         },true);
+       }
+      AltaawunPaymentResult.postMessage('shown');
+    }
+  })();''';
   static const _slideDetailDisplayScript = r'''(function(){
     if(document.getElementById('altaawun-slide-detail-style')) return;
     var style=document.createElement('style');
@@ -499,22 +629,101 @@ class _CheckoutContentState extends State<_CheckoutContent> {
 
   static const _appCheckoutDisplayScript = r'''(function(){
     var path = location.pathname.toLowerCase();
-    if (!(path.includes('/cart') || path.includes('/checkout') || path.includes('/order-pay'))) return;
+    // This script is invoked only for the restricted checkout WebView, including account bridge redirects.
     if (document.getElementById('altaawun-app-checkout-style')) return;
     var style = document.createElement('style');
     style.id = 'altaawun-app-checkout-style';
     style.textContent = [
-      'header.site-header, #masthead, .site-header, .elementor-location-header,',
+      'header, #masthead, .site-header, .elementor-location-header, #aa-mobile-cart, #aa-mobile-cart-count, .bs-header, .bs-mobile-header, .bs-header-mobile, .header-mobile, .header-inner, .main-menu-wrapper, .off-canvas-menu, .rh-header, .rh-header-placeholder, .better-studio-header,',
       'footer, footer.site-footer, #colophon, .site-footer, .elementor-location-footer,',
       '#footer, .footer, .footer-area, .footer-main, .footer-bottom, .site-footer-wrap,',
       '.elementor-widget-social-icons, .social-icons, .footer-social,',
       '.site-info, .footer-widgets, .ast-footer-wrap, .site-below-footer-wrap,',
       '.sidebar, #secondary, .widget-area, .related.products, .up-sells,',
-      '.woocommerce-breadcrumb, .scroll-to-top, .back-to-top {display:none!important;}',
-      'body {overflow-x:hidden!important;}',
-      '.site-content, .content-area, main, .woocommerce {max-width:100%!important;}'
+      '.woocommerce-breadcrumb, .scroll-to-top, .back-to-top, .page-title, .entry-title, .wp-block-post-title, .site-branding, .site-logo, .custom-logo-link, .main-header, .header-wrapper, .mobile-header, .td-header-wrap, .td-header-mobile-wrap, .breadcrumb, .breadcrumbs, [id*="mobile-cart"], [class*="mobile-cart"] {display:none!important;}',
+      'body {overflow-x:hidden!important;margin:0!important;}',
+      '.cart-empty,.wc-block-cart__empty-cart__title {font-size:20px!important;line-height:1.6!important;}',
+      '.site-content, .content-area, main, .woocommerce {max-width:100%!important;}',
+      '.woocommerce-checkout .wc-block-components-text-input, .woocommerce-checkout .wc-block-components-combobox, .woocommerce-checkout .wc-block-components-select {position:relative!important;padding-top:24px!important;margin-top:12px!important;min-width:0!important;}',
+      '.woocommerce-checkout .wc-block-components-text-input label, .woocommerce-checkout .wc-block-components-combobox label, .woocommerce-checkout .wc-block-components-select label {position:absolute!important;top:0!important;inset-inline-start:0!important;inset-inline-end:auto!important;transform:none!important;font-size:13px!important;line-height:20px!important;margin:0!important;max-width:100%!important;white-space:normal!important;color:#075C39!important;}',
+      '.woocommerce-checkout .wc-block-components-text-input input, .woocommerce-checkout .wc-block-components-combobox input, .woocommerce-checkout .wc-block-components-select select {box-sizing:border-box!important;width:100%!important;min-height:48px!important;height:auto!important;padding:12px 14px!important;font-size:16px!important;line-height:1.5!important;text-align:start!important;}',
+      '.woocommerce-checkout .wc-block-components-select select {padding-inline-end:38px!important;}',
+      '.woocommerce-checkout .wc-block-components-select__container {position:relative!important;}',
+      '.woocommerce-checkout .wc-block-components-select__container label {top:-24px!important;}',
+      '.woocommerce-checkout .wc-block-components-address-form {column-gap:12px!important;}',
+      '.woocommerce-checkout .wc-block-components-title {font-size:20px!important;line-height:1.5!important;}'
     ].join(' ');
+    if (/\/(checkout|cart|order-pay)(\/|$)/.test(path)) {
+      var viewport = document.querySelector('meta[name="viewport"]');
+      if (!viewport) { viewport=document.createElement('meta'); viewport.name='viewport'; document.head.appendChild(viewport); }
+      viewport.content='width=device-width, initial-scale=1';
+      style.textContent += [
+        'html,body{width:100%!important;max-width:100%!important;min-width:0!important;overflow-x:hidden!important;}',
+        'body *{box-sizing:border-box;}',
+        '.main-wrap,.content-wrap,.container,.content-container,.main-section,.content-column,.site-content,.content-area,.entry-content,.post-content,.woocommerce,.wp-block-woocommerce-checkout,.wp-block-woocommerce-cart,.wc-block-components-sidebar-layout,.wc-block-components-main,.wc-block-components-sidebar{width:100%!important;max-width:100%!important;min-width:0!important;margin-inline:0!important;float:none!important;}',
+        '.wc-block-components-sidebar-layout{display:flex!important;flex-direction:column!important;gap:16px!important;}',
+        '.wc-block-components-main,.wc-block-components-sidebar{padding:12px!important;flex:0 1 auto!important;}',
+        '.wc-block-components-address-form{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:12px!important;}',
+        '.wc-block-components-address-form>*{width:100%!important;min-width:0!important;grid-column:1/-1!important;}',
+        '.wc-block-components-checkout-step__heading,.wc-block-components-checkout-step__heading-container{display:flex!important;flex-wrap:wrap!important;gap:8px!important;align-items:center!important;}',
+        '.wc-block-components-checkout-step__title{font-size:20px!important;line-height:1.5!important;overflow-wrap:anywhere!important;}',
+        '.wc-block-components-combobox,.wc-block-components-select,.wc-block-components-text-input{min-width:0!important;max-width:100%!important;}',
+        '.wc-block-components-combobox label,.wc-block-components-select label{position:static!important;display:block!important;transform:none!important;line-height:1.5!important;margin-bottom:4px!important;}',
+        '.wc-block-components-combobox input,.wc-block-components-select select{min-width:0!important;max-width:100%!important;font-size:16px!important;}',
+        '.breadcrumb,.breadcrumbs,.bs-breadcrumb,.better-breadcrumb,.back-top,.back-to-top,.scroll-to-top,#back-top,.back-top-button,.bs-back-top,.back-top-btn,.rh-header,.rh-header-placeholder,.rh-header-inner,.rh-header .rh-container,.responsive-header,.bs-header-mobile,.mobile-header-wrapper,.header-mobile-wrapper,.main-header-wrapper,.sticky-header,.sticky-header-placeholder{display:none!important;}',
+        '.wc-block-components-checkout-step__heading,.wc-block-components-checkout-step__heading-container{display:flex!important;flex-direction:column!important;align-items:flex-start!important;position:static!important;gap:8px!important;}',
+        '.wc-block-components-checkout-step__heading a,.wc-block-components-checkout-step__heading-content,.wc-block-components-checkout-step__heading-container a{position:static!important;transform:none!important;margin:0!important;font-size:14px!important;white-space:normal!important;}',
+        '.wc-block-components-text-input,.wc-block-components-combobox,.wc-block-components-select{display:flex!important;flex-direction:column!important;padding-top:0!important;gap:5px!important;}',
+        '.wc-block-components-text-input label,.wc-block-components-combobox label,.wc-block-components-select label,.wc-block-components-select__label{position:static!important;order:-1!important;transform:none!important;inset:auto!important;font-size:14px!important;line-height:1.5!important;margin:0!important;white-space:normal!important;color:#075C39!important;}',
+        '.wc-block-components-select__container{display:flex!important;flex-direction:column!important;gap:5px!important;}',
+        '.wc-block-components-text-input input,.wc-block-components-combobox input,.wc-block-components-select select{padding:12px!important;min-height:48px!important;font-size:16px!important;line-height:1.5!important;}',
+        '.wc-block-components-select select{padding-inline-end:38px!important;}'
+      ].join(' ');
+    }
+    if (/\/(checkout|cart|order-pay)(\/|$)/.test(path)) {
+      style.textContent += [
+        '.wc-block-components-address-form{gap:10px!important;}',
+        '.wc-block-components-address-form .wc-block-components-text-input,.wc-block-components-address-form .wc-block-components-combobox,.wc-block-components-address-form .wc-block-components-select,.wc-block-components-address-form .wc-blocks-components-select{margin:0!important;padding:0!important;gap:4px!important;}',
+        '.wc-blocks-components-select,.wc-blocks-components-select__container{display:flex!important;flex-direction:column!important;position:relative!important;height:auto!important;min-height:0!important;gap:4px!important;border:0!important;}',
+        '.wc-blocks-components-select__label,.wc-blocks-components-select label{position:static!important;order:-1!important;transform:none!important;inset:auto!important;font-size:13px!important;line-height:1.5!important;color:#075C39!important;margin:0!important;}',
+        '.wc-blocks-components-select__select{height:44px!important;min-height:44px!important;padding:8px 12px!important;padding-inline-end:34px!important;font-size:14px!important;line-height:1.5!important;border:1px solid #777!important;border-radius:6px!important;background:white!important;}',
+        '.wc-blocks-components-select__expand{top:auto!important;bottom:14px!important;}',
+        '.wc-block-components-text-input input,.wc-block-components-combobox input,.wc-block-components-select select{height:44px!important;min-height:44px!important;padding:8px 12px!important;font-size:14px!important;border-radius:6px!important;}',
+        '.wc-block-components-text-input label,.wc-block-components-combobox label,.wc-block-components-select label{font-size:13px!important;line-height:1.5!important;}',
+        '.wc-block-components-checkout-step__title,.wc-block-components-title{font-size:18px!important;line-height:1.5!important;}',
+        '.wc-block-components-main{padding:10px 12px!important;}',
+        '.wc-block-components-checkout-step{margin-bottom:16px!important;}',
+        '.grecaptcha-badge{bottom:4px!important;transform:scale(.8);transform-origin:bottom right;}'
+      ].join(' ');
+    }
+    style.textContent += [
+      'body .wc-block-components-text-input.wc-block-components-text-input{display:flex!important;flex-direction:column!important;position:relative!important;padding:0!important;margin:0 0 10px!important;gap:5px!important;}',
+      'body .wc-block-components-text-input.wc-block-components-text-input > label,body .wc-block-components-text-input.wc-block-components-text-input.is-active > label,body .wc-block-components-text-input.wc-block-components-text-input:focus-within > label{position:static!important;order:-1!important;transform:none!important;inset:auto!important;display:block!important;width:100%!important;height:auto!important;margin:0!important;padding:0!important;font-size:13px!important;line-height:1.5!important;pointer-events:auto!important;}',
+      'body .wc-block-components-text-input.wc-block-components-text-input > input{position:static!important;order:0!important;margin:0!important;padding:10px 12px!important;height:44px!important;min-height:44px!important;font-size:14px!important;line-height:1.5!important;}',
+      'body .wc-blocks-components-select__container{height:auto!important;}',
+      'body .wc-blocks-components-select__expand{top:auto!important;bottom:14px!important;}',
+      'body select[id*="dial"],body select[id*="phone"],body select[name*="dial"]{font-size:12px!important;padding-inline:6px!important;min-width:0!important;}'
+    ].join(' ');
+    if (/\/(checkout|cart|order-pay)(\/|$)/.test(path)) {
+      style.textContent += [
+        'html body .wp-block-woocommerce-checkout,html body .wc-block-checkout,html body .wc-block-components-sidebar-layout,html body .wc-block-components-main,html body .wc-block-components-sidebar,html body .wc-block-checkout__form,html body .wc-block-components-checkout-step,html body .wc-block-components-checkout-step__content{width:100%!important;max-width:100%!important;min-width:0!important;margin-inline:0!important;padding-inline:0!important;}',
+        'html body .main-wrap,html body .content-wrap,html body .container,html body .content-container,html body .main-section,html body .content-column,html body .entry-content,html body .post-content,html body .woocommerce,html body .row,html body .content-column>div{width:100%!important;max-width:100%!important;margin-inline:0!important;padding-inline:0!important;}',
+        'html body .wp-block-woocommerce-checkout,html body .wp-block-woocommerce-cart{padding-inline:8px!important;box-sizing:border-box!important;}',
+        'html body .wc-block-components-text-input,html body .wc-blocks-components-select{min-width:0!important;max-width:100%!important;}'
+      ].join(' ');
+    }
     document.head.appendChild(style);
+  })();''';
+
+  static const _hideDuplicateCartScript = r'''(function(){
+    var style=document.createElement('style');
+    style.textContent='#aa-mobile-cart,#aa-mobile-cart-count,a.cart-handler,.cart-box.woocommerce{display:none!important}';
+    document.head.appendChild(style);
+    function removeDuplicate(){
+      document.querySelectorAll('#aa-mobile-cart,#aa-mobile-cart-count').forEach(function(el){el.style.setProperty('display','none','important');});
+    }
+    removeDuplicate();
+    new MutationObserver(removeDuplicate).observe(document.body,{childList:true,subtree:true});
   })();''';
 
   static const _cartWatcherScript = r'''(function(){
@@ -524,11 +733,11 @@ class _CheckoutContentState extends State<_CheckoutContent> {
   function parse(doc){
     var fields = Array.from(doc.querySelectorAll(
       '.woocommerce-cart-form input.qty, .wc-block-cart-items input.wc-block-components-quantity-selector__input, .wc-block-cart-items input[type="number"]'));
-    if(fields.length) return fields.reduce(function(sum,el){return sum+(parseInt(el.value,10)||0);},0);
     var empty = doc.querySelector('.cart-empty, .wc-block-cart__empty-cart__title, .wc-block-cart__empty-cart');
     if(empty) return 0;
     var rows = doc.querySelectorAll('.woocommerce-cart-form .cart_item, .wc-block-cart-items__row');
     if(rows.length) return rows.length;
+    if(fields.length) return fields.length;
     return null;
   }
   function report(n){
@@ -540,10 +749,14 @@ class _CheckoutContentState extends State<_CheckoutContent> {
     clearTimeout(pending);
     pending=setTimeout(function(){
       var current = parse(document);
+      if (/\/checkout\/?$/.test(location.pathname)) {
+        var items = document.querySelectorAll('.wc-block-components-order-summary-item');
+        if (items.length) { report(items.length); return; }
+      }
       if(/\/cart\/?($|[?#])/.test(location.pathname) && current !== null){report(current);return;}
-      fetch('/cart/?altaawun_cart_count=1',{credentials:'same-origin',cache:'no-store'})
-        .then(function(r){if(!r.ok)throw Error('cart');return r.text();})
-        .then(function(html){report(parse(new DOMParser().parseFromString(html,'text/html')));})
+      fetch('/?wc-ajax=altaawun_contribution_count',{credentials:'same-origin',cache:'no-store'})
+        .then(function(r){if(!r.ok)throw Error('cart');return r.json();})
+        .then(function(data){var n=Number(data.count ?? data.data?.count);if(Number.isInteger(n))report(n);})
         .catch(function(){});
     },600);
   }
@@ -841,6 +1054,36 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
   }
 
   int? _cartCount;
+  String? _badgeAccountToken;
+  int _badgeRequest = 0;
+  Future<void> _refreshAccountBadge() async {
+    final request = ++_badgeRequest;
+    try {
+      const storage = FlutterSecureStorage();
+      final token = await storage.read(key: 'altaawun_token');
+      if (!mounted || request != _badgeRequest) return;
+      if (token != _badgeAccountToken) {
+        setState(() { _badgeAccountToken = token; _cartCount = null; });
+      }
+      if (token == null || token.isEmpty) return;
+      final cached = await storage.read(key: 'altaawun_account_cart_snapshot_v1');
+      if (cached != null && _cartCount == null) {
+        final data = jsonDecode(cached);
+        if (data is Map && data['session'] == token && data['cart'] is Map && data['cart']['items'] is List && mounted && request == _badgeRequest) {
+          setState(() => _cartCount = (data['cart']['items'] as List).length);
+        }
+      }
+      final response = await http.get(Uri.parse('https://www.aytamaliraq.com/wp-json/altaawun-native/v1/cart'),
+        headers: {'Authorization': 'Bearer $token'}).timeout(const Duration(seconds: 10));
+      if (!mounted || request != _badgeRequest || await storage.read(key: 'altaawun_token') != token) return;
+      if (!mounted || request != _badgeRequest || response.statusCode != 200) return;
+      final data = jsonDecode(response.body);
+      if (data is Map && data['items'] is List) {
+        setState(() => _cartCount = (data['items'] as List).length);
+        await storage.write(key: 'altaawun_account_cart_snapshot_v1', value: jsonEncode({'session': token, 'cart': data}));
+      }
+    } catch (_) {}
+  }
   int _cartRefreshKey = 0;
   String? _fcmToken;
   String _notificationTone = 'managed';
@@ -1052,6 +1295,8 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
   }
 
   String? _notificationDestination(Map<String, dynamic> data) {
+    final postId = int.tryParse((data['post_id'] ?? data['postId'] ?? '').toString());
+    if (postId != null && postId > 0) return 'https://www.aytamaliraq.com/?p=$postId';
     for (final key in const ['url', 'link', 'post_url', 'permalink', 'target_url', 'deeplink']) {
       final raw = (data[key] ?? '').toString().trim();
       if (raw.isEmpty) continue;
@@ -1179,12 +1424,12 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
   void _openNotificationUrl(String url) {
     if (!_validNewsUrl(url) || !mounted) return;
     // WP posts open in the native detail screen; other HTTPS links in-app.
-    unawaited(_openSlideUrl(url));
+    unawaited(_openSlideUrl(url, fromNotification: true));
   }
 
   // Open a slider destination as its actual content, not the news index.
   // WordPress posts use the native detail view; other site pages stay in-app.
-  Future<void> _openSlideUrl(String url) async {
+  Future<void> _openSlideUrl(String url, {bool fromNotification = false}) async {
     final input = url.trim();
     final original = Uri.tryParse(input.startsWith('www.') ? 'https://$input' : input);
     if (original == null || !['http', 'https'].contains(original.scheme) ||
@@ -1197,7 +1442,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
     final cleanParams = Map<String, String>.from(original.queryParameters)
       ..remove('preview') ..remove('preview_id') ..remove('preview_nonce');
     final uri = original.replace(scheme: 'https', queryParameters: cleanParams.isEmpty ? null : cleanParams);
-    if (defaultTargetPlatform == TargetPlatform.iOS && _isPaymentUrl(uri.toString())) return;
+    if (!_donationFlowEnabled && _isPaymentUrl(uri.toString())) return;
     if (!isCharitySite) {
       setState(() { selectedItem = null; wpSelectedCategory = null; checkoutUrl = uri.toString(); _isSlideDestination = true; });
       return;
@@ -1229,6 +1474,17 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
       }
     }
     if (!mounted) return;
+    if (fromNotification && !_isPaymentUrl(uri.toString())) {
+      // Keep the fallback article free of the duplicated website chrome.
+      setState(() {
+        page = 2;
+        selectedItem = null;
+        wpSelectedCategory = null;
+        checkoutUrl = uri.toString();
+        _isSlideDestination = false;
+      });
+      return;
+    }
     // Custom WordPress content types may not be exposed by the standard
     // posts/pages endpoints. Show the linked content in a focused in-app view.
     setState(() {
@@ -1535,7 +1791,9 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
     final tile=_remoteTile(category); final size=_remoteSize(tile['icon_size'],fallback,24,100);
     final color=Color(wpCategoryIconColors[_wpKey(category)] ?? 0xFF075C39);
     final url=tile['image_url'];
-    final fallbackIcon=Icon(_remoteIcons[tile['icon']] ?? _categoryIcon(category['name'].toString()),size:size,color:color);
+    final semanticIcon = _categoryIcon(category['name'].toString());
+    final configuredIcon = _remoteIcons[tile['icon']];
+    final fallbackIcon=Icon(configuredIcon == Icons.school && semanticIcon != Icons.school_outlined && semanticIcon != Icons.folder_open ? semanticIcon : configuredIcon ?? semanticIcon,size:size,color:color);
     if(url is String && url.startsWith('https://')) return Image.network(url,width:size,height:size,fit:BoxFit.contain,errorBuilder:(_,__,___)=>fallbackIcon);
     return fallbackIcon;
   }
@@ -1670,25 +1928,25 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
       TextButton.icon(onPressed: () => setState(() => selectedItem = null),
         icon: const Icon(Icons.arrow_forward), label: Text(page == 4 && wpSelectedCategory == null ? 'العودة إلى الأخبار' : 'العودة إلى التصنيف')),
       if (image.isNotEmpty) ClipRRect(borderRadius: BorderRadius.circular(14),
-        child: Image.network(image, height: 240, fit: BoxFit.contain,
+        child: Image.network(image, width: double.infinity, height: isProduct ? 240 : null, fit: BoxFit.contain,
           errorBuilder: (_, __, ___) => const Icon(Icons.image_not_supported, size: 60))),
       const SizedBox(height: 12),
-      if (!isProduct) const Padding(padding: EdgeInsets.only(bottom: 10),
-        child: Text('تفاصيل الخبر', style: TextStyle(fontSize: 16, color: green, fontWeight: FontWeight.bold))),
-      Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, height: 1.35)),
-      if (price.isNotEmpty && defaultTargetPlatform != TargetPlatform.iOS) Padding(padding: const EdgeInsets.symmetric(vertical: 12),
+      Text(title, textAlign: TextAlign.start, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, height: 1.5)),
+      if (!isProduct && DateTime.tryParse((item['date'] ?? '').toString()) != null)
+        Padding(padding: const EdgeInsets.only(top: 8, bottom: 12), child: Text((item['date'] as String).split('T').first, textDirection: TextDirection.ltr, textAlign: TextAlign.right, style: const TextStyle(fontSize: 13, color: Colors.grey))),
+      if (price.isNotEmpty && _donationFlowEnabled) Padding(padding: const EdgeInsets.symmetric(vertical: 12),
         child: Text(_plainText(price), style: const TextStyle(fontSize: 19, color: green))),
       if (content.isNotEmpty && isProduct) Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(_plainText(content), style: const TextStyle(fontSize: 16, height: 1.7))),
-      if (content.isNotEmpty && !isProduct) SizedBox(height: MediaQuery.sizeOf(context).height * 0.72, child: _HtmlContent(content: content, onLink: (url) {
+      if (content.isNotEmpty && !isProduct) SizedBox(height: MediaQuery.sizeOf(context).height * 0.72, child: _HtmlContent(key: ValueKey(item['id']), content: content, onLink: (url) {
         final uri = Uri.tryParse(url);
         if (uri == null || uri.scheme != 'https') return;
         if (uri.host != 'aytamaliraq.com' && uri.host != 'www.aytamaliraq.com') return;
         final path = uri.path.toLowerCase();
         final isDonation = path.contains('/checkout') || path.contains('/cart') ||
             path.contains('/order-pay') || uri.queryParameters.containsKey('add-to-cart');
-        if (isDonation && defaultTargetPlatform != TargetPlatform.iOS) setState(() => checkoutUrl = url);
+        if (isDonation && _donationFlowEnabled) setState(() => checkoutUrl = url);
       })),
-      if (isProduct && defaultTargetPlatform != TargetPlatform.iOS) FilledButton.icon(
+      if (isProduct && _donationFlowEnabled) FilledButton.icon(
         onPressed: valid ? () async {
           final productId = int.tryParse((item['id'] ?? '').toString());
           final productType = (item['type'] ?? 'simple').toString();
@@ -1715,14 +1973,22 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
     ]);
   }
 
+  bool _showingPaymentResult = false;
   Widget _inAppCheckout() => Column(children: [
-    TextButton.icon(onPressed: () => setState(() => checkoutUrl = null),
-      icon: const Icon(Icons.arrow_forward), label: const Text('العودة إلى التطبيق')),
-    Expanded(child: _CheckoutContent(key: ValueKey('$checkoutUrl/$_isSlideDestination'), url: checkoutUrl ?? 'https://www.aytamaliraq.com/cart/', allowSiteNavigation: _isSlideDestination, onPageNotFound: () {
+    if (!_showingPaymentResult) TextButton.icon(onPressed: () => setState(() => checkoutUrl = null),
+      icon: const Icon(Icons.arrow_forward), label: const Text('رجوع')),
+    Expanded(child: _CheckoutContent(key: ValueKey('$checkoutUrl/$_isSlideDestination'), url: checkoutUrl ?? 'https://www.aytamaliraq.com/cart/', allowSiteNavigation: _isSlideDestination, onPaymentResult: (shown) {
+      if (mounted) setState(() => _showingPaymentResult = shown);
+    }, onReturnHome: () {
+      if (!mounted) return;
+      setState(() { _showingPaymentResult = false; _cartRefreshKey++; });
+      go(0);
+    }, onPageNotFound: () {
       if (!mounted || !_isSlideDestination) return;
       setState(() { checkoutUrl = null; _isSlideDestination = false; });
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر العثور على الصفحة أو الخبر')));
     }, onCartCount: (count) {
+      if (_badgeAccountToken != null) { unawaited(_refreshAccountBadge()); return; }
       if (mounted && _cartCount != count) setState(() => _cartCount = count);
     })),
   ]);
@@ -1868,6 +2134,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
   void initState() {
     super.initState();
     unawaited(_refreshInbox());
+    unawaited(_refreshAccountBadge());
     _loadAppSlides();
     _loadCategorySettings();
     _restoreRemoteTiles();
@@ -2225,13 +2492,30 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
     ));
   }
 
-  void _openCart() {
-    if (defaultTargetPlatform == TargetPlatform.iOS) return;
-    setState(() { checkoutUrl = 'https://www.aytamaliraq.com/cart/'; _cartRefreshKey++; });
+  Future<void> _openCart() async {
+    if (!_donationFlowEnabled) return;
+    final token = await const FlutterSecureStorage().read(key: 'altaawun_token');
+    if (!mounted) return;
+    if (token != null && token.isNotEmpty) {
+      final checkout = await Navigator.of(context).push<bool>(MaterialPageRoute(
+        builder: (_) => const NativeCartPage(),
+      ));
+      if (!mounted) return;
+      unawaited(_refreshAccountBadge());
+      setState(() {
+        _cartRefreshKey++;
+        if (checkout == true) {
+          checkoutUrl = 'https://www.aytamaliraq.com/checkout/';
+          _isSlideDestination = false;
+        }
+      });
+    } else {
+      setState(() { checkoutUrl = 'https://www.aytamaliraq.com/cart/'; _isSlideDestination = false; _cartRefreshKey++; });
+    }
   }
 
   void _openQuickDonation() {
-    if (defaultTargetPlatform == TargetPlatform.iOS) return;
+    if (!_donationFlowEnabled) return;
     setState(() {
       page = 3;
       customPage = null;
@@ -2244,7 +2528,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
   }
 
   void _openQuickDonationCheckout(String url) {
-    if (defaultTargetPlatform == TargetPlatform.iOS) return;
+    if (!_donationFlowEnabled) return;
     final uri = Uri.tryParse(url);
     if (uri == null || uri.scheme != 'https' ||
         !['aytamaliraq.com', 'www.aytamaliraq.com'].contains(uri.host.toLowerCase()) ||
@@ -2275,8 +2559,11 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
     ],
   );
 
-  void go(int value) => setState(() {
+  void go(int value) {
+    unawaited(_refreshAccountBadge());
+    setState(() {
     page = value;
+    _showingPaymentResult = false;
     customPage = null;
     wpSelectedCategory = null;
     selectedItem = null;
@@ -2284,6 +2571,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
     _isSlideDestination = false;
     _quickDonationOpen = false;
   });
+  }
   @override
   Widget build(BuildContext context) => Scaffold(
     // Only the homepage header uses the approved horizontal arrangement.
@@ -2353,7 +2641,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
                     ),
                     // The custom homepage AppBar must also expose the cart.
                     // Previously only the secondary AppBar had this action.
-                    if (defaultTargetPlatform != TargetPlatform.iOS)
+                    if (_donationFlowEnabled)
                       IconButton(
                         tooltip: 'سلة الكفالات والتبرعات',
                         padding: EdgeInsets.zero,
@@ -2363,8 +2651,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
                         icon: Badge(
                           isLabelVisible: _cartCount != null && _cartCount! > 0,
                           label: Text((_cartCount ?? 0).toString()),
-                          child: const Icon(Icons.volunteer_activism_outlined,
-                            color: Color(0xFF075C39)),
+                          child: const _TakafolIcon(),
                         ),
                       ),
                     Builder(builder: (menuContext) => IconButton(
@@ -2388,7 +2675,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
       foregroundColor: deepGreen,
       leading: Builder(builder: (context) => IconButton(icon: const Icon(Icons.menu), onPressed: () => Scaffold.of(context).openDrawer())),
       titleSpacing: 0,
-      title: page == 0 ? const Column(mainAxisSize: MainAxisSize.min, children: [
+      title: checkoutUrl != null && !_isSlideDestination && (Uri.tryParse(checkoutUrl!)?.path.contains('/checkout') ?? false) ? const Text('إتمام الطلب') : checkoutUrl != null && !_isSlideDestination && (Uri.tryParse(checkoutUrl!)?.path.contains('/cart') ?? false) ? const Text('بيت التكافل') : page == 0 ? const Column(mainAxisSize: MainAxisSize.min, children: [
         // Keep emblem at its intended size; shrink text only if necessary.
         _Emblem(size: 86),
         SizedBox(height: 3),
@@ -2397,18 +2684,14 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
         FittedBox(fit: BoxFit.scaleDown, child: Text('مدرسة الأيتام وكفالتهم',
           maxLines: 1, style: TextStyle(fontSize: 12))),
       ]) : Text(names[page], style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
-      actions: [if (defaultTargetPlatform != TargetPlatform.iOS) IconButton(
+      actions: [IconButton(tooltip: 'الإشعارات', icon: _inboxIcon(), onPressed: _showInbox), if (_donationFlowEnabled) IconButton(
         tooltip: 'سلة الكفالات والتبرعات',
         onPressed: _openCart,
         icon: Badge(
           isLabelVisible: _cartCount != null && _cartCount! > 0,
           label: Text((_cartCount ?? 0).toString()),
-          child: const Icon(Icons.volunteer_activism_outlined, color: green),
+          child: const _TakafolIcon(),
         ),
-      ), if (page == 0) IconButton(
-        tooltip: 'الإشعارات',
-        onPressed: _showInbox,
-        icon: _inboxIcon(),
       )],
     ),
     drawer: Drawer(child: SafeArea(child: Column(children: [
@@ -2421,7 +2704,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
         subtitle: const Text('تُحدّث تلقائيًا من لوحة إدارة الموقع'),
         onTap: () { Navigator.pop(context); go(0); },
       ),
-      if (defaultTargetPlatform != TargetPlatform.iOS) ListTile(leading: const Icon(Icons.volunteer_activism_outlined, color: green),
+      if (_donationFlowEnabled) ListTile(leading: const Icon(Icons.volunteer_activism_outlined, color: green),
         title: const Text('سلة الكفالات والتبرعات'),
         onTap: () { Navigator.pop(context); _openCart(); }),
       ListTile(
@@ -2440,14 +2723,14 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
     ]))),
     body: Stack(children: [
       IndexedStack(index: checkoutUrl == null ||
-          (defaultTargetPlatform == TargetPlatform.iOS && !_isSlideDestination) ? 0 : 1, children: [
+          (!_donationFlowEnabled && !_isSlideDestination) ? 0 : 1, children: [
       selectedItem != null ? _inAppDetails() : wpSelectedCategory != null ? _wordPressPosts() : _quickDonationOpen ? _quickDonationPage() : customPage != null ? _customSection(customPage!) : page == 0 ? _home() : page == 7 ? _accountPage() : _section(),
-      if (defaultTargetPlatform != TargetPlatform.iOS || _isSlideDestination)
+      if (_donationFlowEnabled || _isSlideDestination)
           _inAppCheckout() else const SizedBox.shrink(),
       ]),
       // Separate same-origin cart reader: initialise the badge when the app starts,
       // even if the customer has not opened the visible WooCommerce checkout.
-      if (defaultTargetPlatform != TargetPlatform.iOS) Offstage(
+      if (_donationFlowEnabled && _badgeAccountToken == null) Offstage(
         offstage: true,
         child: SizedBox(width: 1, height: 1,
           child: _CheckoutContent(
@@ -2506,6 +2789,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
     if (RegExp(r'غذائ|سلة').hasMatch(name)) return Icons.shopping_basket_outlined;
     if (RegExp(r'مدرس|طالب|تعليم').hasMatch(name)) return Icons.school_outlined;
     if (RegExp(r'تبرع|صدقات').hasMatch(name)) return Icons.favorite_outline;
+    if (RegExp(r'حقوق|شرعي|شرعية').hasMatch(name)) return Icons.balance_outlined;
     return Icons.folder_open;
   }
 
@@ -2534,7 +2818,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
       )),
     ])))),
-    if (defaultTargetPlatform != TargetPlatform.iOS)
+    if (_donationFlowEnabled)
       Padding(
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 2),
         child: SizedBox(
@@ -2661,7 +2945,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
                       Text((product['name'] ?? '').toString(), textAlign: TextAlign.right,
                         style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
                       const SizedBox(height: 6),
-                      if (defaultTargetPlatform != TargetPlatform.iOS)
+                      if (_donationFlowEnabled)
                          Text(_plainText((product['price'] ?? '').toString()),
                            style: const TextStyle(fontSize: 15, color: green)),
                       const SizedBox(height: 8),
@@ -2673,7 +2957,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
                           selectedItem = Map<String, dynamic>.from(product);
                           checkoutUrl = null;
                         }),
-                        child: Text(defaultTargetPlatform == TargetPlatform.iOS ? 'عرض التفاصيل' : 'اكفل الآن')),
+                        child: Text(!_donationFlowEnabled ? 'عرض التفاصيل' : 'اكفل الآن')),
                     ])),
                     const SizedBox(width: 12),
                     ClipRRect(borderRadius: BorderRadius.circular(9),
@@ -2966,7 +3250,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
         _feature(Icons.school, 'المرافق والمدرسون'),
         _feature(Icons.photo_library, 'الصور والفيديوهات'),
       ] else if (page == 3) ...[
-        if (defaultTargetPlatform == TargetPlatform.iOS) ...[
+        if (!_donationFlowEnabled) ...[
           const _IosDonationInformation(),
         ] else ...[
           FilledButton.icon(
@@ -3064,4 +3348,36 @@ class _CategoryAddFieldState extends State<_CategoryAddField> {
       label: const Text('إضافة'),
     ),
   ]);
+}
+class _TakafolIcon extends StatelessWidget {
+  const _TakafolIcon();
+  @override
+  Widget build(BuildContext context) => const CustomPaint(
+    size: Size(30, 30), painter: _TakafolPainter(),
+  );
+}
+
+class _TakafolPainter extends CustomPainter {
+  const _TakafolPainter();
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 32, size.height / 32);
+    final heart = Path()..moveTo(16,17)
+      ..cubicTo(13,14,7,10,9,6)..relativeCubicTo(2,-4,6,-2,7,0)
+      ..relativeCubicTo(2,-3,6,-4,8,0)..relativeCubicTo(2,4,-5,9,-8,11)..close();
+    canvas.drawPath(heart, Paint()..color = const Color(0xFF075C39));
+    final hands = Path()..moveTo(3,14)..relativeLineTo(0,7)..relativeLineTo(8,7)
+      ..relativeLineTo(4,0)..relativeLineTo(0,-7)..relativeLineTo(-6,-5)
+      ..relativeCubicTo(-2,-1,-3,1,-2,3)..relativeLineTo(4,4)
+      ..moveTo(29,14)..relativeLineTo(0,7)..relativeLineTo(-8,7)
+      ..relativeLineTo(-4,0)..relativeLineTo(0,-7)..relativeLineTo(6,-5)
+      ..relativeCubicTo(2,-1,3,1,2,3)..relativeLineTo(-4,4);
+    canvas.drawPath(hands, Paint()..color = const Color(0xFF075C39)
+      ..style = PaintingStyle.stroke..strokeWidth = 1.8
+      ..strokeCap = StrokeCap.round..strokeJoin = StrokeJoin.round);
+    canvas.restore();
+  }
+  @override
+  bool shouldRepaint(covariant _TakafolPainter oldDelegate) => false;
 }
