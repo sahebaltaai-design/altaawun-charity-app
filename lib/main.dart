@@ -575,10 +575,13 @@ class _CheckoutContentState extends State<_CheckoutContent> {
       var el=links[i];
       if(el.textContent.trim() !== 'العودة إلى موقع الجمعية') continue;
       el.textContent='العودة إلى الرئيسية';
-      el.addEventListener('click',function(e){
-        e.preventDefault(); e.stopImmediatePropagation();
-        AltaawunPaymentResult.postMessage('home');
-      },true);
+       // Preserve the server return URL so WooCommerce can clear the verified cart.
+       if (!el.href || !new URL(el.href, location.href).searchParams.has('azc_return')) {
+         el.addEventListener('click',function(e){
+           e.preventDefault(); e.stopImmediatePropagation();
+           AltaawunPaymentResult.postMessage('home');
+         },true);
+       }
       AltaawunPaymentResult.postMessage('shown');
     }
   })();''';
