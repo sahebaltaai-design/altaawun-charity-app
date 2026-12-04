@@ -1787,7 +1787,9 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
     final tile=_remoteTile(category); final size=_remoteSize(tile['icon_size'],fallback,24,100);
     final color=Color(wpCategoryIconColors[_wpKey(category)] ?? 0xFF075C39);
     final url=tile['image_url'];
-    final fallbackIcon=Icon(_remoteIcons[tile['icon']] ?? _categoryIcon(category['name'].toString()),size:size,color:color);
+    final semanticIcon = _categoryIcon(category['name'].toString());
+    final configuredIcon = _remoteIcons[tile['icon']];
+    final fallbackIcon=Icon(configuredIcon == Icons.school && semanticIcon != Icons.school_outlined && semanticIcon != Icons.folder_open ? semanticIcon : configuredIcon ?? semanticIcon,size:size,color:color);
     if(url is String && url.startsWith('https://')) return Image.network(url,width:size,height:size,fit:BoxFit.contain,errorBuilder:(_,__,___)=>fallbackIcon);
     return fallbackIcon;
   }
@@ -2783,6 +2785,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
     if (RegExp(r'غذائ|سلة').hasMatch(name)) return Icons.shopping_basket_outlined;
     if (RegExp(r'مدرس|طالب|تعليم').hasMatch(name)) return Icons.school_outlined;
     if (RegExp(r'تبرع|صدقات').hasMatch(name)) return Icons.favorite_outline;
+    if (RegExp(r'حقوق|شرعي|شرعية').hasMatch(name)) return Icons.balance_outlined;
     return Icons.folder_open;
   }
 
