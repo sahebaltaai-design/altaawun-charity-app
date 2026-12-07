@@ -1,4 +1,5 @@
 import 'app_update_service.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'splash_remote_config.dart';
 import 'quick_donation_widget.dart';
 import 'charity_about_content.dart';
@@ -250,7 +251,7 @@ class ProductDetailScreen extends StatelessWidget {
         ],
         if (description.isNotEmpty) ...[
           const SizedBox(height: 18),
-          Text(description, style: const TextStyle(fontSize: 16, height: 1.6)),
+          _DetailText(description),
         ],
         const SizedBox(height: 26),
         // Apple review: hide unfinished donation/payment actions on iOS.
@@ -304,6 +305,70 @@ class _DonationWebScreenState extends State<DonationWebScreen> {
   );
 }
 
+String _asciiPhone(String value) {
+  const arabic = '٠١٢٣٤٥٦٧٨٩';
+  const persian = '۰۱۲۳۴۵۶۷۸۹';
+  return value.replaceAllMapped(RegExp('[٠-٩۰-۹]'), (m) {
+    final ch = m.group(0)!;
+    final index = arabic.indexOf(ch);
+    return (index >= 0 ? index : persian.indexOf(ch)).toString();
+  });
+}
+
+final _detailPhonePattern = RegExp(r'(?<![0-9٠-٩۰-۹+])(?:\+[0-9٠-٩۰-۹]{8,15}|[0٠۰][٧7۷][0-9٠-٩۰-۹]{9}|[2-9٢-٩۲-۹][0-9٠-٩۰-۹]{9})(?![0-9٠-٩۰-۹])');
+String? _internationalPhone(String raw) {
+ final value = _asciiPhone(raw).replaceAll(RegExp(r'[\s().-]'), '');
+ if (RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(value)) return value;
+ if (RegExp(r'^07\d{9}$').hasMatch(value)) return '+964'+value.substring(1);
+ if (RegExp(r'^[2-9]\d{9}$').hasMatch(value)) return '+1'+value;
+ return null;
+}
+Future<void> _showDetailPhone(BuildContext context, String raw) async {
+  final number = _internationalPhone(raw);
+  if (number == null) return;
+  final choice = await showModalBottomSheet<String>(
+    context: context,
+    builder: (sheet) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      Padding(padding: const EdgeInsets.all(16), child: Text(raw, textDirection: TextDirection.ltr, style: const TextStyle(fontSize: 22))),
+      ListTile(leading: const Icon(Icons.phone, color: green), title: const Text('اتصال هاتفي'), onTap: () => Navigator.pop(sheet, 'call')),
+      ListTile(leading: const Icon(Icons.chat, color: green), title: const Text('مراسلة عبر واتساب'), onTap: () => Navigator.pop(sheet, 'whatsapp')),
+      ListTile(leading: const Icon(Icons.copy, color: green), title: const Text('نسخ رقم الهاتف'), onTap: () => Navigator.pop(sheet, 'copy')),
+      ListTile(title: const Text('إلغاء'), onTap: () => Navigator.pop(sheet)),
+    ])),
+  );
+  if (!context.mounted || choice == null) return;
+  if (choice == 'copy') {
+    await Clipboard.setData(ClipboardData(text: raw));
+    return;
+  }
+  final uri = choice == 'call' ? Uri(scheme: 'tel', path: number) : Uri.https('wa.me', '/'+number.substring(1));
+  try {
+    if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
+  } catch (_) {}
+  if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر فتح تطبيق التواصل')));
+}
+
+class _DetailText extends StatelessWidget {
+  final String content;
+  const _DetailText(this.content);
+  @override
+  Widget build(BuildContext context) {
+    final spans = <InlineSpan>[];
+    int offset = 0;
+    for (final match in _detailPhonePattern.allMatches(content)) {
+      spans.add(TextSpan(text: content.substring(offset, match.start)));
+      final raw = match.group(0)!;
+      spans.add(WidgetSpan(alignment: PlaceholderAlignment.baseline, baseline: TextBaseline.alphabetic,
+        child: InkWell(onTap: () => _showDetailPhone(context, raw),
+          child: Text(raw, textDirection: TextDirection.ltr, style: GoogleFonts.cairo(fontSize: 17, color: green, decoration: TextDecoration.underline)))));
+      offset = match.end;
+    }
+    spans.add(TextSpan(text: content.substring(offset)));
+    return Text.rich(TextSpan(children: spans), textDirection: TextDirection.rtl, textAlign: TextAlign.right,
+      style: GoogleFonts.cairo(fontSize: 17, height: 1.65, fontWeight: FontWeight.w400, color: Colors.black87));
+  }
+}
+
 class _HtmlContent extends StatefulWidget {
   final String content;
   final ValueChanged<String> onLink;
@@ -321,6 +386,10 @@ class _HtmlContentState extends State<_HtmlContent> {
       ..setNavigationDelegate(NavigationDelegate(
         onNavigationRequest: (request) {
           final uri = Uri.tryParse(request.url);
+          if (uri != null && uri.scheme == 'tel' && request.isMainFrame) {
+            if (mounted) _showDetailPhone(context, uri.path);
+            return NavigationDecision.prevent;
+          }
           if (uri != null && uri.scheme == 'https' && request.isMainFrame) {
             widget.onLink(request.url);
           }
@@ -331,14 +400,18 @@ class _HtmlContentState extends State<_HtmlContent> {
       '<!doctype html><html lang="ar" dir="rtl"><head>'
       '<meta name="viewport" content="width=device-width,initial-scale=1">'
       '<style>body{font-family:sans-serif;font-size:17px;line-height:1.8;'
-      'padding:8px;margin:0;overflow-wrap:anywhere;}'
+      'padding:8px;margin:0;overflow-wrap:break-word;text-align:right;direction:rtl;}'
+      'body,p,div,span,li,strong,b,em{font-family:Cairo,sans-serif!important;font-size:17px!important;line-height:1.65!important;}'
+      'p{margin:0 0 16px!important;}a[href^="tel:"]{color:#075C39!important;text-decoration:underline;direction:ltr;unicode-bidi:isolate;}'
       'img,video,audio,iframe,embed{max-width:100%;}'
       'img{height:auto;}video{height:auto;}audio{width:100%;}'
       'iframe{width:100%;min-height:260px;border:0;}</style></head><body>'
       '${widget.content}'
       '<script>document.querySelectorAll("video,audio").forEach(function(m){'
       'm.setAttribute("controls","controls");m.setAttribute("preload","metadata");'
-      '});</script></body></html>',
+      '});</script>'
+      r'<script>(function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);var nodes=[];while(w.nextNode())nodes.push(w.currentNode);nodes.forEach(function(n){if(!n.parentElement||n.parentElement.closest("a,script,style,textarea,code,pre"))return;var re=/(?<![0-9٠-٩۰-۹+])(?:\+[0-9٠-٩۰-۹]{8,15}|0[٧7۷][0-9٠-٩۰-۹]{9}|[2-9٢-٩۲-۹][0-9٠-٩۰-۹]{9})(?![0-9٠-٩۰-۹])/g;var s=n.nodeValue,m,last=0,f=document.createDocumentFragment();while((m=re.exec(s))!==null){f.appendChild(document.createTextNode(s.slice(last,m.index)));var a=document.createElement("a");a.href="tel:"+m[0];a.textContent=m[0];f.appendChild(a);last=re.lastIndex;}if(last){f.appendChild(document.createTextNode(s.slice(last)));n.parentNode.replaceChild(f,n);}});})();</script>'
+      '</body></html>',
       baseUrl: 'https://www.aytamaliraq.com/',
     );
   }
@@ -1678,7 +1751,7 @@ class _CharityShellState extends State<CharityShell> with WidgetsBindingObserver
       Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, height: 1.35)),
       if (price.isNotEmpty && defaultTargetPlatform != TargetPlatform.iOS) Padding(padding: const EdgeInsets.symmetric(vertical: 12),
         child: Text(_plainText(price), style: const TextStyle(fontSize: 19, color: green))),
-      if (content.isNotEmpty && isProduct) Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(_plainText(content), style: const TextStyle(fontSize: 16, height: 1.7))),
+      if (content.isNotEmpty && isProduct) Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: _DetailText(_plainText(content))),
       if (content.isNotEmpty && !isProduct) SizedBox(height: MediaQuery.sizeOf(context).height * 0.72, child: _HtmlContent(content: content, onLink: (url) {
         final uri = Uri.tryParse(url);
         if (uri == null || uri.scheme != 'https') return;
